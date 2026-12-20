@@ -63,9 +63,9 @@
 <nav aria-label="Primary">
   <a class="wordmark" href="/"><span>rbox</span><span class="cursor" aria-hidden="true">_</span></a>
   <div class="navlinks">
-    <a class="nav-anchor" href="#install">Install</a>
-    <a class="nav-anchor" href="#commands">Commands</a>
+    <a class="nav-anchor" href="#install">Get started</a>
     <a class="nav-anchor" href="#cost">Cost</a>
+    <a href="https://github.com/wilbeibi/rex-daytona#readme">Docs</a>
     <a href="https://github.com/wilbeibi/rex-daytona/releases/tag/v0.2.0">v0.2.0</a>
     <a href="https://github.com/wilbeibi/rex-daytona">GitHub</a>
   </div>
@@ -91,7 +91,7 @@
 <main id="main">
   <section class="block" id="install">
     <div class="col">
-      <h2>Install</h2>
+      <h2>Get started</h2>
       <p>Requires macOS or Linux and a <a href="https://www.daytona.com">Daytona</a> v2 API key (<code>DAYTONA_API_KEY</code>). Rex is optional.</p>
 
       <div class="cmd-wrap">
@@ -102,135 +102,48 @@
         </button>
       </div>
 
-      <pre class="term"><code><span class="p">$ </span>export DAYTONA_API_KEY=...   <span class="c"># or put DAYTONA_API_KEY=... in ~/.config/env.conf</span>
+      <pre class="term"><code><span class="p">$ </span>export DAYTONA_API_KEY=...
 <span class="p">$ </span>rbox new</code></pre>
 
-      <p>The script downloads a prebuilt binary, verifies its checksum, installs it to <code>~/.local/bin/rex-daytona</code>, and links <code>~/.local/bin/rbox</code> to it. If another program already owns <code>rbox</code>, the script leaves it alone; use <code>rex-daytona</code> in its place. The first <code>rbox new</code> adds one <code>Include</code> line to <code>~/.ssh/config</code>.</p>
-
-      <details class="disclosure">
-        <summary>Or build from source</summary>
-        <p>Requires Go 1.27.5+.</p>
-        <pre class="term"><code><span class="p">$ </span>git clone https://github.com/wilbeibi/rex-daytona &amp;&amp; cd rex-daytona
-<span class="p">$ </span>make install                 <span class="c"># builds ~/.local/bin/rex-daytona and links rbox to it</span></code></pre>
-      </details>
+      <p>The script installs a checksum-verified binary in <code>~/.local/bin</code>, and the first <code>rbox new</code> sets up ssh. <a href="https://github.com/wilbeibi/rex-daytona#install">Other ways to install</a></p>
     </div>
   </section>
 
-  <section class="block" id="commands">
+  <section class="block" id="use">
     <div class="col">
-      <h2>Daily commands</h2>
-      <pre class="term"><code>rbox                      <span class="c"># go to your box; with none, offers to create one</span>
-rbox new [name]           <span class="c"># create a box and go to it (named like brisk-otter if omitted)</span>
-rbox work                 <span class="c"># go to work, waking it if paused</span>
-rbox work make test       <span class="c"># run a command there; exits with its status</span>
-rbox ls [name]            <span class="c"># list boxes, or show one in detail</span>
-rbox share work 3000      <span class="c"># print an expiring URL for port 3000 (--public for no login)</span>
-rbox pause work           <span class="c"># freeze RAM &amp; disk, stop compute billing</span>
-rbox fork work [new]      <span class="c"># copy disk + live memory into a new box and go to it</span>
-rbox rm work              <span class="c"># delete permanently (asks first; --yes for scripts)</span></code></pre>
-
-      <p>In Rex and ssh, the box <code>work</code> is the host <code>work.rbox</code>: open it in Rex or run <code>ssh work.rbox</code>, and a paused box wakes on connect. <code>rbox new</code>, <code>rbox</code>, and <code>rbox fork</code> open a shell only at a terminal; with <code>--json</code> or in a script they print the result instead.</p>
-      <p>For new boxes with Claude Code, Codex, Node 22, <code>uv</code>, <code>git</code>, <code>ripgrep</code>, <code>tmux</code>, and Rex preinstalled, run <code>rbox template build</code> once; later <code>rbox new</code> runs use it automatically. Run <code>rbox &lt;command&gt; --help</code> for flags.</p>
+      <h2>Day to day</h2>
+      <pre class="term"><code>rbox new work      <span class="c"># create a box and open a shell on it</span>
+rbox work          <span class="c"># go back, waking it if paused</span>
+ssh work.rbox      <span class="c"># or any ssh client; it is a normal ssh host</span>
+rbox pause work    <span class="c"># stop compute billing; processes stay</span>
+rbox ls            <span class="c"># list your boxes</span></code></pre>
+      <p><a href="https://github.com/wilbeibi/rex-daytona#usage">All commands and flags</a></p>
     </div>
   </section>
 
-  <section class="block" id="how-it-works">
+  <section class="block" id="why">
     <div class="col">
-      <h2>How it works</h2>
-
-      <h3>Self-renewing SSH</h3>
-      <p>The first <code>rbox new</code> adds one <code>Include</code> line to <code>~/.ssh/config</code>, and each box gets a per-host entry in <code>~/.ssh/rex-daytona.d/</code> that refreshes your 15-minute SSH token before each connection. Open sessions stay alive after a token expires; if renewal ever fails, SSH reports <code>run-rbox-&lt;name&gt;.invalid</code> (run <code>rbox &lt;name&gt;</code> to see why and rewrite the entry).</p>
-
-      <h3>Pause and wake</h3>
-      <p><code>rbox pause work</code> freezes RAM and disk to stop compute charges. Running <code>rbox work</code>, <code>ssh work.rbox</code>, or opening <code>work.rbox</code> in Rex wakes the box and reconnects with running processes intact. In testing on 2026-12-19 (<code>us-east-iad-2</code>), a process holding 200 MB of RAM survived a 30-second pause with the same PID and resumed where it stopped.</p>
-
-      <h3>Measured latency (2026-12-19, <code>us-east-iad-2</code>)</h3>
-      <div class="table-wrap">
-        <table class="compact">
-          <thead>
-            <tr>
-              <th scope="col">Check</th>
-              <th scope="col" class="num">Running</th>
-              <th scope="col" class="num">Paused (wakes on connect)</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><code>ssh &lt;host&gt; true</code></td>
-              <td class="num">1.8 s</td>
-              <td class="num">2.9 s</td>
-            </tr>
-            <tr>
-              <td><code>rex -S &lt;host&gt; ls</code></td>
-              <td class="num">2.2 s</td>
-              <td class="num">2.9 s</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <p>In a separate US test with <code>--region earth</code>, the box landed in Frankfurt (~2.4 s SSH).</p>
+      <h2>Why a persistent box</h2>
+      <ul>
+        <li>Leave Claude Code or Codex working on the box while your laptop sleeps.</li>
+        <li>Pause it to stop compute charges. Connecting again wakes it with your processes intact.</li>
+        <li>It is plain ssh: <code>ssh</code> and <code>scp</code> work as with any host, and the ssh token renews itself before each connection.</li>
+        <li>If you use <a href="https://www.superlogical.com/rex">Rex</a>, every box also shows up there as a host.</li>
+      </ul>
     </div>
   </section>
 
   <section class="block" id="cost">
     <div class="col">
-      <h2>Defaults &amp; cost</h2>
-      <p>A running box costs from about <strong>$0.07/hr</strong>. Daytona bills the guaranteed 0.5 core (1 vCPU) and 1 GiB RAM as a minimum, plus what the box uses above that. A default box can use up to 16 cores and 32 GiB, about $2.13/hr at full load; <code>rbox ls NAME</code> shows the limits of yours. A paused box costs about <strong>$0.40/mo</strong> (2 GiB RAM + 8 GiB files). Figures use on-demand <a href="https://daytona.com/pricing">Daytona list prices</a> at 2026-12-19.</p>
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Setting</th>
-              <th scope="col">Default</th>
-              <th scope="col">Note</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td class="key">Size</td>
-              <td>0.5&ndash;16 cores, 1&ndash;32 GiB RAM</td>
-              <td>Guaranteed minimum and limit. <code>--cpu</code> and <code>--memory</code> raise the minimum (1 core is 2 vCPUs). <code>--cpu-max 2 --memory-max 4</code> caps a box at about $0.27/hr.</td>
-            </tr>
-            <tr>
-              <td class="key">Region</td>
-              <td><code>earth</code></td>
-              <td>Cheapest (<a href="https://daytona.com/docs/regions">1.0x</a>); pass <code>--region us</code> (1.15x) to stay in the US.</td>
-            </tr>
-            <tr>
-              <td class="key">Lifetime</td>
-              <td><code>24h</code> (<code>--timeout</code>)</td>
-              <td>Pauses 24h after the last wake; the next connection wakes it.</td>
-            </tr>
-            <tr>
-              <td class="key">Idle</td>
-              <td>Off (<code>--idle</code>)</td>
-              <td>Leaves background agents running (opt in with <code>--idle 15m</code>).</td>
-            </tr>
-            <tr>
-              <td class="key">Storage</td>
-              <td>~$0.08/GiB-mo</td>
-              <td>First 5 GiB free; <code>rm --yes</code> stops sandbox billing (a built template image stays billed).</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </section>
-
-  <section class="block" id="security">
-    <div class="col">
-      <h2>Security</h2>
-      <div class="security-box">
-        <p>Protect <code>DAYTONA_API_KEY</code> &mdash; it reaches every sandbox in your project. <code>rex-daytona</code> stores 15m SSH-only tokens (<code>~/.ssh/rex-daytona.d/*.auth</code>, <code>0600</code>) and only modifies boxes and Rex hosts it created (<code>managed-by=rex-daytona</code>, <code>ssh://*.rbox</code>).</p>
-      </div>
+      <h2>Cost</h2>
+      <p>A running box costs from about <strong>$0.07/hr</strong>, plus what it uses above its guaranteed 0.5 core and 1 GiB; <code>--cpu-max</code> and <code>--memory-max</code> cap that. A paused box costs about <strong>$0.40/mo</strong>, and a box pauses itself 24 hours after its last wake. Figures use Daytona list prices at 2026-12-19. <a href="https://github.com/wilbeibi/rex-daytona#defaults--cost">Defaults and pricing details</a></p>
     </div>
   </section>
 
   <section class="block" id="source">
     <div class="col">
-      <h2>Source &amp; releases</h2>
-      <p><code>rex-daytona</code> is written in Go and licensed under MIT. Unofficial project, not affiliated with Superlogical or Daytona.</p>
+      <h2>Source</h2>
+      <p><code>rex-daytona</code> is written in Go and licensed under MIT. The README on GitHub is the full documentation. Unofficial project, not affiliated with Superlogical or Daytona.</p>
       <div class="actions-row">
         <a class="btn btn-primary" href="https://github.com/wilbeibi/rex-daytona">GitHub repository</a>
         <a class="btn btn-secondary" href="https://github.com/wilbeibi/rex-daytona/releases/tag/v0.2.0">Latest release (v0.2.0)</a>
