@@ -1,6 +1,6 @@
 # rex-daytona
 
-Persistent cloud Linux dev boxes over plain ssh, for coding agents like Claude Code and Codex. Powered by [Daytona](https://www.daytona.com); each box also shows up in [Rex](https://www.superlogical.com/rex).
+Persistent cloud Linux dev boxes over plain ssh, for coding agents like Claude Code and Codex. Powered by [Daytona](https://www.daytona.com); each box also shows up in [Rex](https://www.superlogical.com/rex). Website: [rbox-dev.pages.dev](https://rbox-dev.pages.dev).
 
 <p align="center">
   <img src="assets/demo.gif" width="760" alt="Terminal demo: rbox new work drops into a shell on the new box; then rbox pause work, rbox ls, and rbox work wakes it and reconnects" />
