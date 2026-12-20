@@ -1,0 +1,54 @@
+version: 2
+
+project_name: rex-daytona
+
+builds:
+  - id: rex-daytona
+    main: ./cmd/rex-daytona
+    binary: rex-daytona
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - darwin
+      - linux
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      - -s -w -X main.buildVersion={{.Version}} -X main.buildCommit={{.ShortCommit}} -X main.buildDate={{.Date}}
+
+archives:
+  - id: default
+    formats:
+      - tar.gz
+    # Stable asset names let install.sh fetch /releases/latest/download/ without GitHub API calls.
+    name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^chore:"
+
+# Once github.com/wilbeibi/homebrew-tap exists and HOMEBREW_TAP_TOKEN is added to
+# repo secrets, uncomment below to auto-publish `brew install wilbeibi/tap/rex-daytona`.
+#
+# brews:
+#   - name: rex-daytona
+#     repository:
+#       owner: wilbeibi
+#       name: homebrew-tap
+#       token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
+#     homepage: https://github.com/wilbeibi/rex-daytona
+#     description: Persistent Daytona cloud sandboxes for Rex
+#     license: MIT
+#     test: |
+#       system "#{bin}/rex-daytona", "version"

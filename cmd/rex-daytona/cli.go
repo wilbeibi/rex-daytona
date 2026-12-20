@@ -163,9 +163,25 @@ func (e *cliEnv) startProgress(asJSON bool, initialStep string) (func(step strin
 	}, func() {}
 }
 
-// versionString names the commit the binary was built from, so an installed copy
-// can be told apart from the checkout.
+// Set by release builds via -ldflags; empty for local `go build` checkouts.
+var (
+	buildVersion string
+	buildCommit  string
+	buildDate    string
+)
+
+// versionString names the release tag or commit the binary was built from, so an
+// installed copy can be told apart from the checkout.
 func versionString() string {
+	if buildVersion != "" {
+		out := "rex-daytona " + buildVersion
+		if buildCommit != "" && buildDate != "" {
+			out += " (" + buildCommit + ", " + buildDate + ")"
+		} else if buildCommit != "" {
+			out += " (" + buildCommit + ")"
+		}
+		return out
+	}
 	revision, when, dirty := "unknown", "", ""
 	if info, ok := debug.ReadBuildInfo(); ok {
 		for _, s := range info.Settings {
