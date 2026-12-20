@@ -122,6 +122,47 @@ func TestUpRequestsTheCheapestRegionUnlessToldOtherwise(t *testing.T) {
 	}
 }
 
+// Daytona bills the CPU and memory a sandbox uses above its guarantee, up to its
+// limit (daytona.com/docs/billing). `--cpu-max` and `--memory-max` set that limit;
+// without them `up` sends none and the sandbox keeps Daytona's default.
+func TestUpCapsCPUAndMemoryOnlyWhenAsked(t *testing.T) {
+	for _, tc := range []struct {
+		args             []string
+		wantCPU, wantMem float64
+	}{
+		{args: []string{"up", "dev1", "--no-register"}},
+		{args: []string{"up", "dev1", "--no-register", "--cpu-max", "2", "--memory-max", "4"}, wantCPU: 2, wantMem: 4},
+		{args: []string{"up", "dev1", "--no-register", "--cpu", "2", "--cpu-max", "2"}, wantCPU: 2},
+	} {
+		c := newTestCLI(t)
+		if err := c.env.run(context.Background(), tc.args); err != nil {
+			t.Fatalf("%v: %v\n%s", tc.args, err, c.stderr.String())
+		}
+		if len(c.provider.created) != 1 {
+			t.Fatalf("%v: created %d sandboxes, want 1", tc.args, len(c.provider.created))
+		}
+		if spec := c.provider.created[0]; spec.CPUMax != tc.wantCPU || spec.MemoryMax != tc.wantMem {
+			t.Errorf("%v: cpu max=%v memory max=%v, want %v and %v", tc.args, spec.CPUMax, spec.MemoryMax, tc.wantCPU, tc.wantMem)
+		}
+	}
+
+	// A cap Daytona could not apply as asked is refused before anything is created.
+	for _, args := range [][]string{
+		{"up", "dev1", "--no-register", "--cpu", "4", "--cpu-max", "2"},
+		{"up", "dev1", "--no-register", "--memory", "8", "--memory-max", "4"},
+		{"up", "dev1", "--no-register", "--snapshot", "snap1", "--cpu-max", "2"},
+		{"up", "dev1", "--no-register", "--memory-max", "-1"},
+	} {
+		c := newTestCLI(t)
+		if err := c.env.run(context.Background(), args); err == nil {
+			t.Errorf("%v: accepted", args)
+		}
+		if len(c.provider.created) != 0 {
+			t.Errorf("%v: created a sandbox before refusing", args)
+		}
+	}
+}
+
 // `up` can take most of a minute. Each slow step must be announced on stderr as it
 // starts, and stdout must stay the result alone so `--json` output still parses.
 func TestUpAnnouncesEachStepOnStderr(t *testing.T) {

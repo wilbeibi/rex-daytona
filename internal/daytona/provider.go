@@ -99,7 +99,11 @@ type CreateSpec struct {
 	CPU      float64
 	Memory   float64
 	Disk     float64
-	Timeout  time.Duration
+	// CPUMax (cores) and MemoryMax (GiB) cap what the sandbox may use, and so what
+	// Daytona bills above the guarantee. Zero leaves Daytona's default limit.
+	CPUMax    float64
+	MemoryMax float64
+	Timeout   time.Duration
 	// IdleExpiry pauses the sandbox after this long without client traffic.
 	// Zero means never: Daytona does not count work inside the sandbox, so an
 	// idle limit pauses a job left running alone (seen live, 2026-12-19).

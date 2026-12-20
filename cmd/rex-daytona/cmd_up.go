@@ -37,9 +37,11 @@ func (e *cliEnv) cmdUp(ctx context.Context, cmdName string, args []string) error
 		image      = fs.String("image", "", "Daytona image name or ID")
 		snapshot   = fs.String("snapshot", "", "Daytona snapshot name or ID")
 		region     = fs.String("region", daytona.DefaultRegion, "Daytona region; earth lets Daytona place it at the lowest price, a named site such as us-east-ash-1 costs 2x")
-		cpu        = fs.Float64("cpu", 0, "CPU cores")
-		memory     = fs.Float64("memory", 0, "Memory GiB")
+		cpu        = fs.Float64("cpu", 0, "Guaranteed CPU cores, billed as a minimum while it runs (1 core is 2 vCPUs)")
+		memory     = fs.Float64("memory", 0, "Guaranteed memory in GiB, billed as a minimum while it runs")
 		disk       = fs.Float64("disk", 0, "Disk GiB")
+		cpuMax     = fs.Float64("cpu-max", 0, "Most CPU cores a new sandbox may use and be billed for (default: Daytona's limit)")
+		memoryMax  = fs.Float64("memory-max", 0, "Most memory in GiB a new sandbox may use and be billed for (default: Daytona's limit)")
 		timeout    = fs.Duration("timeout", 24*time.Hour, "Pause this long after the last wake; the next connection wakes it again")
 		idle       = fs.Duration("idle", 0, "Pause after this long without client traffic; work inside the sandbox does not count (default: never)")
 		channel    = fs.String("channel", "stable", "Rex release channel (stable, preview, snapshot)")
@@ -76,6 +78,8 @@ func (e *cliEnv) cmdUp(ctx context.Context, cmdName string, args []string) error
 		CPU:        *cpu,
 		Memory:     *memory,
 		Disk:       *disk,
+		CPUMax:     *cpuMax,
+		MemoryMax:  *memoryMax,
 		Timeout:    *timeout,
 		IdleExpiry: *idle,
 		Secrets:    secrets,

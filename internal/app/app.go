@@ -137,6 +137,8 @@ type UpOptions struct {
 	CPU        float64
 	Memory     float64
 	Disk       float64
+	CPUMax     float64
+	MemoryMax  float64
 	Timeout    time.Duration
 	IdleExpiry time.Duration
 	Secrets    []string
@@ -144,6 +146,26 @@ type UpOptions struct {
 	NoTemplate bool
 	NoRegister bool
 	SkipVerify bool
+}
+
+// checkLimits rejects a cap that Daytona could not apply as asked.
+func checkLimits(opts UpOptions) error {
+	if opts.CPUMax < 0 || opts.MemoryMax < 0 {
+		return fmt.Errorf("--cpu-max and --memory-max must not be negative")
+	}
+	if opts.CPUMax == 0 && opts.MemoryMax == 0 {
+		return nil
+	}
+	if opts.Snapshot != "" {
+		return fmt.Errorf("--cpu-max and --memory-max do not apply with --snapshot: a sandbox created from a snapshot keeps the snapshot's size")
+	}
+	if opts.CPUMax > 0 && opts.CPU > opts.CPUMax {
+		return fmt.Errorf("--cpu-max %g is below --cpu %g", opts.CPUMax, opts.CPU)
+	}
+	if opts.MemoryMax > 0 && opts.Memory > opts.MemoryMax {
+		return fmt.Errorf("--memory-max %g is below --memory %g", opts.MemoryMax, opts.Memory)
+	}
+	return nil
 }
 
 // UpResult summarizes a provisioned or reconnected Rex-ready sandbox.
@@ -172,6 +194,9 @@ func (a *App) Up(ctx context.Context, opts UpOptions) (UpResult, error) {
 	}
 	alias, err := sshcfg.AliasFor(opts.Name)
 	if err != nil {
+		return UpResult{}, err
+	}
+	if err := checkLimits(opts); err != nil {
 		return UpResult{}, err
 	}
 
@@ -237,6 +262,8 @@ func (a *App) Up(ctx context.Context, opts UpOptions) (UpResult, error) {
 		CPU:           opts.CPU,
 		Memory:        opts.Memory,
 		Disk:          opts.Disk,
+		CPUMax:        opts.CPUMax,
+		MemoryMax:     opts.MemoryMax,
 		Timeout:       opts.Timeout,
 		IdleExpiry:    opts.IdleExpiry,
 		Secrets:       opts.Secrets,

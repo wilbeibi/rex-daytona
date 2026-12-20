@@ -133,11 +133,18 @@ func (c *Client) Create(ctx context.Context, spec CreateSpec) (SandboxSummary, e
 			Secrets:         spec.Secrets,
 			Wait:            90 * time.Second,
 		}
-		if spec.CPU > 0 || spec.Memory > 0 || spec.Disk > 0 {
+		if spec.CPU > 0 || spec.Memory > 0 || spec.Disk > 0 || spec.CPUMax > 0 || spec.MemoryMax > 0 {
 			opts.Resources = &sdk.Resources{
 				CPU:       spec.CPU,
 				MemoryMiB: int64(spec.Memory * 1024),
 				DiskMiB:   int64(spec.Disk * 1024),
+			}
+			if spec.CPUMax > 0 {
+				opts.Resources.CPUMax = &spec.CPUMax
+			}
+			if spec.MemoryMax > 0 {
+				maxMiB := int64(spec.MemoryMax * 1024)
+				opts.Resources.MemoryMaxMiB = &maxMiB
 			}
 		}
 		sb, err = c.sdk.Create(ctx, spec.Image, opts)
