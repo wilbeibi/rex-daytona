@@ -235,3 +235,86 @@ func TestSSHRefreshCallsDaytonaOnlyForAStaleToken(t *testing.T) {
 		}
 	})
 }
+
+// oneSandboxProvider is a Daytona project holding a single sandbox, for the
+// commands that only read it.
+type oneSandboxProvider struct {
+	daytona.Provider
+	sb daytona.SandboxSummary
+}
+
+func (p *oneSandboxProvider) Resolve(context.Context, string) (daytona.SandboxSummary, error) {
+	return p.sb, nil
+}
+
+func (p *oneSandboxProvider) List(context.Context, daytona.ListOptions) ([]daytona.SandboxSummary, error) {
+	return []daytona.SandboxSummary{p.sb}, nil
+}
+
+// Daytona bills the guarantee as a minimum and usage up to the limit, so `status`
+// and `ls` must show both: the guarantee alone understates what a box can cost.
+func TestStatusAndLsShowTheGuaranteeAndTheLimit(t *testing.T) {
+	for _, tc := range []struct {
+		name               string
+		sb                 daytona.SandboxSummary
+		wantStatus, wantLs string
+	}{
+		{
+			name:       "limit above the guarantee",
+			sb:         daytona.SandboxSummary{CPU: 0.5, CPUMax: 16, MemoryGiB: 1, MemoryMaxGiB: 128, DiskGiB: 10},
+			wantStatus: "Size:     0.5-16 cores, 1-128 GiB RAM, 10 GiB disk\n",
+			wantLs:     "0.5-16 cores, 1-128 GiB RAM",
+		},
+		{
+			name:       "limit equal to the guarantee",
+			sb:         daytona.SandboxSummary{CPU: 4, CPUMax: 4, MemoryGiB: 8, MemoryMaxGiB: 8, DiskGiB: 20},
+			wantStatus: "Size:     4 cores, 8 GiB RAM, 20 GiB disk\n",
+			wantLs:     "4 cores, 8 GiB RAM",
+		},
+		{
+			name:       "no limit reported",
+			sb:         daytona.SandboxSummary{CPU: 2, MemoryGiB: 4},
+			wantStatus: "Size:     2 cores, 4 GiB RAM\n",
+			wantLs:     "2 cores, 4 GiB RAM",
+		},
+	} {
+		tc.sb.ID, tc.sb.Name, tc.sb.State = "sbx_dev1", "dev1", daytona.StateStarted
+		for _, cmd := range []struct {
+			args []string
+			want string
+		}{
+			{[]string{"status", "dev1"}, tc.wantStatus},
+			{[]string{"ls"}, tc.wantLs},
+		} {
+			var stdout, stderr bytes.Buffer
+			env := &cliEnv{
+				stdout: &stdout, stderr: &stderr, now: time.Now,
+				newApp: func(bool, bool) (*app.App, func(), error) {
+					return &app.App{Provider: &oneSandboxProvider{sb: tc.sb}, SSH: &sshcfg.Store{Dir: t.TempDir()}}, func() {}, nil
+				},
+			}
+			if err := env.run(context.Background(), cmd.args); err != nil {
+				t.Fatalf("%s: %v: %v", tc.name, cmd.args, err)
+			}
+			if !strings.Contains(stdout.String(), cmd.want) {
+				t.Errorf("%s: %v: output lacks %q:\n%s", tc.name, cmd.args, cmd.want, stdout.String())
+			}
+		}
+	}
+
+	// A sandbox whose size Daytona did not report gets no Size line, not a zero one.
+	var stdout, stderr bytes.Buffer
+	env := &cliEnv{
+		stdout: &stdout, stderr: &stderr, now: time.Now,
+		newApp: func(bool, bool) (*app.App, func(), error) {
+			sb := daytona.SandboxSummary{ID: "sbx_dev1", Name: "dev1", State: daytona.StateStarted}
+			return &app.App{Provider: &oneSandboxProvider{sb: sb}, SSH: &sshcfg.Store{Dir: t.TempDir()}}, func() {}, nil
+		},
+	}
+	if err := env.run(context.Background(), []string{"status", "dev1"}); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(stdout.String(), "Size:") {
+		t.Errorf("status printed a Size line for a sandbox with no reported size:\n%s", stdout.String())
+	}
+}

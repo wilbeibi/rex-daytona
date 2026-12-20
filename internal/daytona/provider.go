@@ -76,6 +76,14 @@ type SandboxSummary struct {
 	OnIdleTimeout  string            `json:"on_idle_timeout,omitempty"`
 	WakeOnRequest  bool              `json:"wake_on_request,omitempty"`
 	Labels         map[string]string `json:"labels,omitempty"`
+	// CPU and MemoryGiB are the guarantee, which Daytona bills as a minimum while
+	// the sandbox runs. CPUMax and MemoryMaxGiB are the limits it can use and be
+	// billed for; zero means Daytona reported none.
+	CPU          float64 `json:"cpu,omitempty"`
+	CPUMax       float64 `json:"cpu_max,omitempty"`
+	MemoryGiB    float64 `json:"memory_gib,omitempty"`
+	MemoryMaxGiB float64 `json:"memory_max_gib,omitempty"`
+	DiskGiB      float64 `json:"disk_gib,omitempty"`
 }
 
 // Managed reports whether rex-daytona created the sandbox.

@@ -7,9 +7,11 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"strconv"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -245,6 +247,27 @@ func parseFlagsInterspersed(fs *flag.FlagSet, args []string) ([]string, error) {
 		return nil, err
 	}
 	return append(pos, fs.Args()...), nil
+}
+
+// formatSize renders a sandbox's CPU and memory as "guarantee-limit": Daytona bills
+// at least the guarantee while the sandbox runs, and up to the limit when it uses more.
+// It returns "" when Daytona reported no size.
+func formatSize(sb daytona.SandboxSummary) string {
+	if sb.CPU <= 0 && sb.MemoryGiB <= 0 {
+		return ""
+	}
+	return formatRange(sb.CPU, sb.CPUMax) + " cores, " + formatRange(sb.MemoryGiB, sb.MemoryMaxGiB) + " GiB RAM"
+}
+
+func formatRange(guarantee, limit float64) string {
+	if limit <= 0 || limit == guarantee {
+		return formatAmount(guarantee)
+	}
+	return formatAmount(guarantee) + "-" + formatAmount(limit)
+}
+
+func formatAmount(v float64) string {
+	return strconv.FormatFloat(math.Round(v*100)/100, 'f', -1, 64)
 }
 
 func formatRemaining(now, target time.Time) string {

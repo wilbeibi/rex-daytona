@@ -55,6 +55,15 @@ func summaryFromSandbox(sb *sdk.Sandbox) SandboxSummary {
 		SSHGatewayHost: info.SSHGatewayHost,
 		SSHGatewayPort: info.SSHGatewayPort,
 		Labels:         info.Labels,
+		CPU:            info.Resources.CPU,
+		MemoryGiB:      float64(info.Resources.MemoryMiB) / 1024,
+		DiskGiB:        float64(info.Resources.DiskMiB) / 1024,
+	}
+	if max := info.Resources.CPUMax; max != nil {
+		s.CPUMax = *max
+	}
+	if max := info.Resources.MemoryMaxMiB; max != nil {
+		s.MemoryMaxGiB = float64(*max) / 1024
 	}
 	if lp := info.LifecyclePolicy; lp != nil {
 		s.TimeoutAt = lp.TimeoutAt

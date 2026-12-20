@@ -37,13 +37,17 @@ func (e *cliEnv) cmdList(ctx context.Context, args []string) error {
 	}
 	now := e.now()
 	tw := tabwriter.NewWriter(e.stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, "NAME\tSTATE\tLEFT\tREGION\tREX HOST\tID")
+	fmt.Fprintln(tw, "NAME\tSTATE\tLEFT\tSIZE\tREGION\tREX HOST\tID")
 	for _, it := range items {
 		left := "-"
 		if it.State.IsRunning() && !it.TimeoutAt.IsZero() {
 			left = formatRemaining(now, it.TimeoutAt)
 		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", it.Name, it.State, left, it.Region, it.RexHost, it.ID)
+		size := formatSize(it.SandboxSummary)
+		if size == "" {
+			size = "-"
+		}
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", it.Name, it.State, left, size, it.Region, it.RexHost, it.ID)
 	}
 	return tw.Flush()
 }
@@ -76,6 +80,12 @@ func (e *cliEnv) cmdStatus(ctx context.Context, args []string) error {
 	fmt.Fprintf(e.stdout, "Name:     %s\n", st.Sandbox.Name)
 	fmt.Fprintf(e.stdout, "ID:       %s\n", st.Sandbox.ID)
 	fmt.Fprintf(e.stdout, "State:    %s\n", st.Sandbox.State)
+	if size := formatSize(st.Sandbox); size != "" {
+		if st.Sandbox.DiskGiB > 0 {
+			size += ", " + formatAmount(st.Sandbox.DiskGiB) + " GiB disk"
+		}
+		fmt.Fprintf(e.stdout, "Size:     %s\n", size)
+	}
 	if st.Sandbox.Region != "" {
 		fmt.Fprintf(e.stdout, "Region:   %s\n", st.Sandbox.Region)
 	}
