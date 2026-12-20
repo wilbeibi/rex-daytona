@@ -1,5 +1,5 @@
 // Package sshcfg manages per-sandbox SSH config stanzas under ~/.ssh/rex-daytona.d
-// and owns the canonical daytona- host alias and ssh://daytona- endpoint conventions.
+// and owns the canonical box- host alias and ssh://box- endpoint conventions.
 //
 // Each sandbox has two files. <alias>.conf is the ssh entry; it holds no secret and
 // tells ssh to run `rex-daytona ssh-refresh` before every connection. <alias>.auth
@@ -28,10 +28,11 @@ const (
 	ManagedDirName = "rex-daytona.d"
 	// IncludeLine is the directive prepended to ~/.ssh/config by init-ssh.
 	IncludeLine = "Include rex-daytona.d/*.conf"
-	// AliasPrefix is the prefix for all Rex/SSH host aliases owned by rex-daytona.
-	AliasPrefix = "daytona-"
-	// EndpointPrefix is the prefix for all Rex host endpoints owned by rex-daytona.
-	EndpointPrefix = "ssh://" + AliasPrefix
+	// AliasPrefix is the prefix of the Rex/SSH host alias given to each new box.
+	AliasPrefix = "box-"
+	// LegacyAliasPrefix is the prefix that releases before `box` gave aliases. A
+	// sandbox keeps the alias stored in its rex-host label, so both stay managed.
+	LegacyAliasPrefix = "daytona-"
 
 	// TokenTTL is the lifetime of each ssh token. The gateway checks a token when a
 	// connection opens: on 2026-12-19 a session stayed up for 3.7 minutes after the
@@ -134,20 +135,46 @@ func isValidHostAlias(s string) bool {
 	return true
 }
 
+// managedPrefix returns the managed prefix s starts with, if any, with at least
+// one more byte after it.
+func managedPrefix(s string) (string, bool) {
+	for _, p := range []string{AliasPrefix, LegacyAliasPrefix} {
+		if strings.HasPrefix(s, p) && len(s) > len(p) {
+			return p, true
+		}
+	}
+	return "", false
+}
+
 // IsManagedAlias reports whether s is a valid rex-daytona host alias.
 func IsManagedAlias(s string) bool {
-	return strings.HasPrefix(s, AliasPrefix) && len(s) > len(AliasPrefix) && isValidHostAlias(s)
+	_, ok := managedPrefix(s)
+	return ok && isValidHostAlias(s)
 }
 
 // IsManagedEndpoint reports whether ep is a rex-daytona managed SSH endpoint.
 func IsManagedEndpoint(ep string) bool {
-	return strings.HasPrefix(ep, EndpointPrefix) && len(ep) > len(EndpointPrefix)
+	rest, ok := strings.CutPrefix(ep, "ssh://")
+	if !ok {
+		return false
+	}
+	_, ok = managedPrefix(rest)
+	return ok
 }
 
-// AliasFor returns the canonical Rex/SSH host alias for a sandbox name.
+// NameOf returns the box name in a managed alias: "work" for box-work or daytona-work.
+func NameOf(alias string) string {
+	if p, ok := managedPrefix(alias); ok {
+		return strings.TrimPrefix(alias, p)
+	}
+	return alias
+}
+
+// AliasFor returns the canonical Rex/SSH host alias for a sandbox name. A name that
+// already carries a managed prefix is its own alias.
 func AliasFor(name string) (string, error) {
 	clean := strings.TrimSpace(name)
-	if !strings.HasPrefix(clean, AliasPrefix) {
+	if _, ok := managedPrefix(clean); !ok {
 		clean = AliasPrefix + clean
 	}
 	if !isValidHostAlias(clean) {
@@ -232,6 +259,11 @@ func (s *Store) refreshBin() (string, error) {
 		if err != nil {
 			return "", fmt.Errorf("locate rex-daytona binary: %w", err)
 		}
+		// Run as the `box` symlink, os.Executable may name the link. The entry must
+		// name the binary itself, which stays put if the link is removed or renamed.
+		if real, err := filepath.EvalSymlinks(exe); err == nil {
+			exe = real
+		}
 		bin = exe
 	}
 	if !isSafePath(bin) {
@@ -267,13 +299,13 @@ func (s *Store) WriteHost(entry HostEntry) (string, error) {
 	}
 
 	var b strings.Builder
-	b.WriteString("# Managed by rex-daytona. Do not edit; `rex-daytona up` rewrites it.\n")
+	b.WriteString("# Managed by rex-daytona. Do not edit; `box <name>` rewrites it.\n")
 	b.WriteString("# ssh runs the command below before each connection. It renews the token in the included file.\n")
 	fmt.Fprintf(&b, "Match originalhost %s exec \"%s ssh-refresh %s %s\"\n", entry.Alias, bin, auth, entry.SandboxID)
 	fmt.Fprintf(&b, "  Include %s\n", auth)
 	fmt.Fprintf(&b, "Host %s\n", entry.Alias)
 	// Reached only when the refresh fails; the name is the error message ssh shows.
-	fmt.Fprintf(&b, "  HostName run-rex-daytona-up-%s.invalid\n", strings.TrimPrefix(entry.Alias, AliasPrefix))
+	fmt.Fprintf(&b, "  HostName run-box-%s.invalid\n", NameOf(entry.Alias))
 	b.WriteString("  PreferredAuthentications none\n")
 	b.WriteString("  PubkeyAuthentication no\n")
 	b.WriteString("  IdentitiesOnly yes\n")

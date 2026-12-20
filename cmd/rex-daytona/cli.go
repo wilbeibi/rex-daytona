@@ -35,18 +35,27 @@ type exitError struct {
 func (e exitError) Error() string { return e.msg }
 
 type cliEnv struct {
+	stdin  io.Reader
 	stdout io.Writer
 	stderr io.Writer
 	now    func() time.Time
 	newApp func(needDaytona, needRex bool) (*app.App, func(), error)
+	// interactive reports whether a person is at a terminal: only then do `box`,
+	// `box new`, and `box fork` open a shell, and only then does anything prompt.
+	interactive func() bool
+	// execSSH runs ssh with these arguments in place of this process.
+	execSSH func(args []string) error
 }
 
 func defaultCLIEnv(stdout, stderr io.Writer) *cliEnv {
 	return &cliEnv{
-		stdout: stdout,
-		stderr: stderr,
-		now:    time.Now,
-		newApp: defaultNewApp,
+		stdin:       os.Stdin,
+		stdout:      stdout,
+		stderr:      stderr,
+		now:         time.Now,
+		newApp:      defaultNewApp,
+		interactive: defaultInteractive,
+		execSSH:     defaultExecSSH,
 	}
 }
 
@@ -100,7 +109,7 @@ func (e *cliEnv) newFlagSet(name, args string) *flag.FlagSet {
 	fs.SetOutput(e.stderr)
 	fs.Usage = func() {
 		w := fs.Output()
-		usage := "Usage: rex-daytona " + name
+		usage := "Usage: box " + name
 		if args != "" {
 			usage += " " + args
 		}
@@ -113,8 +122,14 @@ func (e *cliEnv) newFlagSet(name, args string) *flag.FlagSet {
 		fmt.Fprintf(w, "%s [flags]\n\nFlags:\n", usage)
 		tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
 		fs.VisitAll(func(f *flag.Flag) {
+			if hiddenFlags[f.Name] {
+				return
+			}
 			kind, text := flag.UnquoteUsage(f)
 			label := "--" + f.Name
+			if len(f.Name) == 1 {
+				label = "-" + f.Name
+			}
 			if kind != "" {
 				label += " " + kind
 			}
@@ -128,6 +143,12 @@ func (e *cliEnv) newFlagSet(name, args string) *flag.FlagSet {
 		_ = tw.Flush()
 	}
 	return fs
+}
+
+// hiddenFlags still work but stay out of --help: few people need them, and every
+// line of help is read by everyone.
+var hiddenFlags = map[string]bool{
+	"snapshot": true, "channel": true, "no-template": true, "no-register": true, "skip-verify": true,
 }
 
 // parse parses flags that may come before or after the positional arguments.
@@ -290,41 +311,34 @@ func formatRemaining(now, target time.Time) string {
 }
 
 func (e *cliEnv) usage() {
-	fmt.Fprintf(e.stderr, `rex-daytona: cloud computers for Rex, powered by Daytona v2
+	fmt.Fprintf(e.stderr, `box: cloud Linux boxes for Rex, powered by Daytona
 
 Usage:
-  rex-daytona <command> [flags]
+  box                        Go to your box (offers to create one if you have none)
+  box <name> [command]       Go to a box, waking it if paused; or run a command there
+  box new [name]             Create a box and go to it (named for you if you omit name)
+  box ls [name]              List boxes, or show one in detail
+  box share <name> <port>    Print a URL for a port (--public for no login)
+  box pause <name>           Pause a box; connecting wakes it with processes intact
+  box fork <name> [new]      Copy a box, memory included, and go to the copy
+  box rm <name>              Delete a box permanently
 
-Example:
-  rex-daytona up dev1         Then connect to the Rex host daytona-dev1, or: ssh daytona-dev1
-
-Commands:
-  init-ssh                    Add "Include rex-daytona.d/*.conf" to ~/.ssh/config
-  up, start [NAME]            Create, resume, or reconnect to a persistent sandbox
-  open <NAME|ID>              Open an existing sandbox (never creates a new one)
-  ls                          List sandboxes without waking paused ones (--all, --json)
-  status <NAME|ID>            Show state, deadlines, and extend hint (never wakes)
-  extend <NAME|ID>            Extend running sandbox lifetime in place (--by 2h)
-  fork <SRC> <NEW_NAME>       Fork a persistent sandbox (with memory by default)
-  pause <NAME|ID>             Pause a persistent sandbox (keeps memory & processes)
-  resume <NAME|ID>            Resume a paused sandbox and refresh SSH token
-  preview <NAME|ID> <PORT>    Generate a signed (or --public) preview URL
-  rm <NAME|ID> [--yes]        Delete sandbox, SSH config, and Rex host (dry-run without --yes)
-  template build|status       Build or inspect the preinstalled rex-daytona-dev image
-  version                     Print the commit this binary was built from
-
-Run "rex-daytona <command> --help" for the flags of a command.
+In Rex and ssh, box <name> is the host box-<name>.
+More: extend, template, version. Run "box <command> --help" for flags.
 `)
 }
 
 func (e *cliEnv) run(ctx context.Context, args []string) error {
-	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || args[0] == "help" {
+	if len(args) > 0 && (args[0] == "-h" || args[0] == "--help" || args[0] == "help") {
 		e.usage()
 		return nil
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, 12*time.Minute)
 	defer cancel()
+	if len(args) == 0 {
+		return e.cmdBare(ctx)
+	}
 
 	err := e.dispatch(ctx, args[0], args[1:])
 	if errors.Is(err, flag.ErrHelp) {
@@ -338,34 +352,42 @@ func (e *cliEnv) dispatch(ctx context.Context, cmd string, rest []string) error 
 	case "version", "--version":
 		fmt.Fprintln(e.stdout, versionString())
 		return nil
+	case "new":
+		return e.cmdNew(ctx, rest)
+	case "ssh":
+		return e.cmdSSH(ctx, rest)
+	case "ls", "list":
+		return e.cmdList(ctx, rest)
+	case "share":
+		return e.cmdPreview(ctx, "share", rest)
+	case "pause":
+		return e.cmdPause(ctx, rest)
+	case "fork":
+		return e.cmdFork(ctx, rest)
+	case "rm", "delete":
+		return e.cmdRemove(ctx, rest)
+	case "extend":
+		return e.cmdExtend(ctx, rest)
+	case "template":
+		return e.cmdTemplate(ctx, rest)
+
+	// Earlier names, kept for scripts and the Rex picker; not in the usage text.
 	case "ssh-refresh":
 		return e.cmdSSHRefresh(ctx, rest)
 	case "init-ssh":
 		return e.cmdInitSSH()
 	case "up", "start":
 		return e.cmdUp(ctx, cmd, rest)
-	case "open":
-		return e.cmdOpen(ctx, rest)
-	case "fork":
-		return e.cmdFork(ctx, rest)
-	case "ls", "list":
-		return e.cmdList(ctx, rest)
+	case "open", "wake":
+		return e.cmdOpen(ctx, cmd, rest)
 	case "status":
 		return e.cmdStatus(ctx, rest)
-	case "extend":
-		return e.cmdExtend(ctx, rest)
-	case "pause":
-		return e.cmdPause(ctx, rest)
 	case "resume":
 		return e.cmdResume(ctx, rest)
 	case "preview":
-		return e.cmdPreview(ctx, rest)
-	case "rm", "delete":
-		return e.cmdRemove(ctx, rest)
-	case "template":
-		return e.cmdTemplate(ctx, rest)
+		return e.cmdPreview(ctx, "preview", rest)
 	default:
-		e.usage()
-		return fmt.Errorf("unknown command %q", cmd)
+		// Anything else names a box. Everything after the name goes to ssh untouched.
+		return e.cmdConnect(ctx, cmd, rest)
 	}
 }

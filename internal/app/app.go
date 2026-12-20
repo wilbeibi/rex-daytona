@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"time"
 
 	"github.com/wilbeibi/rex-daytona/internal/daytona"
@@ -48,7 +49,7 @@ var ErrNotManaged = errors.New("sandbox was not created by rex-daytona")
 type notFoundError struct{ name string }
 
 func (e notFoundError) Error() string {
-	return fmt.Sprintf("no sandbox named %q; run `rex-daytona ls` to list sandboxes", e.name)
+	return fmt.Sprintf("no box named %q; run `box ls` to list boxes, or `box new %s` to create it", e.name, e.name)
 }
 
 func (e notFoundError) Unwrap() error { return daytona.ErrNotFound }
@@ -146,6 +147,9 @@ type UpOptions struct {
 	NoTemplate bool
 	NoRegister bool
 	SkipVerify bool
+	// CreateOnly makes Up refuse a name already in use instead of connecting to that
+	// sandbox. `box new` sets it; the legacy `up` does not.
+	CreateOnly bool
 }
 
 // checkLimits rejects a cap that Daytona could not apply as asked.
@@ -189,22 +193,34 @@ type UpResult struct {
 // Up refuses an existing sandbox that rex-daytona did not create.
 func (a *App) Up(ctx context.Context, opts UpOptions) (UpResult, error) {
 	explicitName := opts.Name != ""
-	if opts.Name == "" {
-		opts.Name = fmt.Sprintf("rex-%d", a.now().Unix()%100000)
+	if err := checkLimits(opts); err != nil {
+		return UpResult{}, err
+	}
+	if explicitName {
+		if _, err := sshcfg.AliasFor(opts.Name); err != nil {
+			return UpResult{}, err
+		}
+	}
+	if !opts.NoRegister && a.SSHConfigPath != "" && !sshcfg.HasSSHInclude(a.SSHConfigPath) {
+		return UpResult{}, fmt.Errorf("%s is missing %q; run `box init-ssh` first", a.SSHConfigPath, sshcfg.IncludeLine)
+	}
+	if !explicitName {
+		name, err := a.freeName(ctx)
+		if err != nil {
+			return UpResult{}, err
+		}
+		opts.Name = name
 	}
 	alias, err := sshcfg.AliasFor(opts.Name)
 	if err != nil {
 		return UpResult{}, err
 	}
-	if err := checkLimits(opts); err != nil {
-		return UpResult{}, err
-	}
 
-	if !opts.NoRegister && a.SSHConfigPath != "" && !sshcfg.HasSSHInclude(a.SSHConfigPath) {
-		return UpResult{}, fmt.Errorf("%s is missing %q; run `rex-daytona init-ssh` first", a.SSHConfigPath, sshcfg.IncludeLine)
-	}
-
-	if explicitName {
+	if explicitName && opts.CreateOnly {
+		if err := a.checkNameFree(ctx, opts.Name); err != nil {
+			return UpResult{}, err
+		}
+	} else if explicitName {
 		existing, rerr := a.Provider.Resolve(ctx, opts.Name)
 		if rerr != nil && !errors.Is(rerr, daytona.ErrNotFound) {
 			return UpResult{}, rerr
@@ -399,6 +415,25 @@ func (a *App) Open(ctx context.Context, opts OpenOptions) (UpResult, error) {
 	return res, nil
 }
 
+// Connect prepares a box for an interactive ssh session and returns its host alias.
+// When the box is running and this machine has its ssh entry, it changes nothing:
+// ssh renews the token itself. Otherwise it wakes the box and rewrites the entry
+// and Rex host, skipping the slow Rex check because ssh follows right away.
+func (a *App) Connect(ctx context.Context, nameOrID string) (UpResult, error) {
+	sb, err := a.findManaged(ctx, nameOrID)
+	if err != nil {
+		return UpResult{}, err
+	}
+	alias, err := a.hostAliasFor(sb)
+	if err != nil {
+		return UpResult{}, err
+	}
+	if sb.State.IsRunning() && a.SSH.Installed(alias, sb.ID) {
+		return UpResult{Action: ActionConnected, Sandbox: sb, Host: alias, Endpoint: sshcfg.EndpointFor(alias)}, nil
+	}
+	return a.Open(ctx, OpenOptions{NameOrID: sb.ID, SkipVerify: true})
+}
+
 // ForkOptions configures forking an existing persistent sandbox.
 type ForkOptions struct {
 	Source     string
@@ -410,12 +445,10 @@ type ForkOptions struct {
 
 // Fork clones a persistent sandbox (including live memory by default) and registers it in Rex.
 func (a *App) Fork(ctx context.Context, opts ForkOptions) (UpResult, error) {
-	if opts.NewName == "" {
-		return UpResult{}, fmt.Errorf("new sandbox name is required")
-	}
-	alias, err := sshcfg.AliasFor(opts.NewName)
-	if err != nil {
-		return UpResult{}, err
+	if opts.NewName != "" {
+		if _, err := sshcfg.AliasFor(opts.NewName); err != nil {
+			return UpResult{}, err
+		}
 	}
 	src, err := a.findManaged(ctx, opts.Source)
 	if err != nil {
@@ -424,12 +457,15 @@ func (a *App) Fork(ctx context.Context, opts ForkOptions) (UpResult, error) {
 	// Daytona does not keep names unique, while the ssh entry and the Rex host are
 	// keyed by name. A second sandbox with this name would take over the entry of the
 	// first, and discard would remove that entry if the fork then failed to attach.
-	switch existing, err := a.find(ctx, opts.NewName); {
-	case err == nil && existing.State.IsGone():
-		// A deleted sandbox is still listed for some seconds; its name is free.
-	case err == nil:
-		return UpResult{}, fmt.Errorf("a sandbox named %q already exists (%s); choose another name for the fork", opts.NewName, existing.ID)
-	case !errors.Is(err, daytona.ErrNotFound):
+	if opts.NewName == "" {
+		if opts.NewName, err = a.freeName(ctx); err != nil {
+			return UpResult{}, err
+		}
+	} else if err := a.checkNameFree(ctx, opts.NewName); err != nil {
+		return UpResult{}, err
+	}
+	alias, err := sshcfg.AliasFor(opts.NewName)
+	if err != nil {
 		return UpResult{}, err
 	}
 	a.step("forking %s as %s", src.Name, opts.NewName)
@@ -520,6 +556,15 @@ func (a *App) Remove(ctx context.Context, opts RemoveOptions) (RemoveResult, err
 	}
 
 	sshFile, _ := a.SSH.PathFor(alias)
+	// With no sandbox behind the name, only a leftover ssh entry shows that this
+	// tool made the Rex host. box-<name> is a common shape, and a Rex host the user
+	// added under it must survive `rm` of a name that does not exist.
+	keepHost := opts.KeepHost
+	if !found {
+		if _, err := os.Stat(sshFile); err != nil {
+			keepHost = true
+		}
+	}
 	res := RemoveResult{
 		DryRun:  !opts.Yes,
 		Sandbox: sb,
@@ -540,7 +585,7 @@ func (a *App) Remove(ctx context.Context, opts RemoveOptions) (RemoveResult, err
 		if err := a.SSH.RemoveHost(alias); err != nil {
 			return RemoveResult{}, err
 		}
-		if !opts.KeepHost && a.Rex != nil {
+		if !keepHost && a.Rex != nil {
 			if err := a.Rex.RemoveHost(ctx, alias); err != nil {
 				return RemoveResult{}, err
 			}

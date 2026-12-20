@@ -3,10 +3,10 @@
 Cloud Linux boxes for [Rex](https://www.superlogical.com/rex), powered by [Daytona](https://www.daytona.com).
 
 <p align="center">
-  <img src="assets/demo.gif" width="760" alt="Terminal demo creating a cloud box named work, pausing it, listing it, and waking it on reconnect" />
+  <img src="assets/demo.gif" width="760" alt="Terminal demo: box new work drops into a shell on the new box; then box pause work, box ls, and box work wakes it and reconnects" />
 </p>
 
-Start a Linux dev box on [Daytona](https://www.daytona.com) and add it to Rex with one command. Pause it to stop compute charges, then resume it from Rex with your processes intact.
+`box new` starts a Linux dev box on [Daytona](https://www.daytona.com), adds it to Rex, and drops you into a shell. Pause it to stop compute charges; connecting again wakes it with your processes intact.
 
 ## Install
 
@@ -15,10 +15,10 @@ Requires macOS or Linux and a [Daytona](https://www.daytona.com) v2 API key (`DA
 ```sh
 curl -fsSL https://raw.githubusercontent.com/wilbeibi/rex-daytona/main/install.sh | sh
 export DAYTONA_API_KEY=...   # or put DAYTONA_API_KEY=... in ~/.config/env.conf
-rex-daytona init-ssh         # adds one Include line to ~/.ssh/config
+box new
 ```
 
-The script downloads a prebuilt binary, verifies its checksum, and installs it to `~/.local/bin/rex-daytona`.
+The script downloads a prebuilt binary, verifies its checksum, installs it to `~/.local/bin/rex-daytona`, and links `~/.local/bin/box` to it. If another program already owns `box`, the script leaves it alone; use `rex-daytona` in its place. The first `box new` adds one `Include` line to `~/.ssh/config`.
 
 <details>
 <summary>Or build from source</summary>
@@ -27,7 +27,7 @@ Requires Go 1.27.5+.
 
 ```sh
 git clone https://github.com/wilbeibi/rex-daytona && cd rex-daytona
-make install                 # builds and installs to ~/.local/bin/rex-daytona
+make install                 # builds ~/.local/bin/rex-daytona and links box to it
 ```
 
 </details>
@@ -35,21 +35,24 @@ make install                 # builds and installs to ~/.local/bin/rex-daytona
 ## Usage
 
 ```sh
-rex-daytona up work              # create, wake, or reconnect -> Rex host "daytona-work"
-rex-daytona pause work           # freeze RAM & disk, stop compute billing
-rex-daytona ls                   # list boxes and states
-rex-daytona fork work experiment # clone disk + live memory into a new box
-rex-daytona preview work 3000    # share port 3000 with an expiring URL (--public for no auth)
-rex-daytona rm work --yes        # delete permanently (omit --yes for dry run)
+box                      # go to your box; with none, offers to create one
+box new [name]           # create a box and go to it (named like brisk-otter if omitted)
+box work                 # go to work, waking it if paused
+box work make test       # run a command there; exits with its status
+box ls [name]            # list boxes, or show one in detail
+box share work 3000      # print an expiring URL for port 3000 (--public for no login)
+box pause work           # freeze RAM & disk, stop compute billing
+box fork work [new]      # copy disk + live memory into a new box and go to it
+box rm work              # delete permanently (asks first; --yes for scripts)
 ```
 
-Open `daytona-work` in Rex (or `ssh daytona-work`). For new boxes with Claude Code, Codex, Node 22, `uv`, `git`, `ripgrep`, `tmux`, and Rex preinstalled, run `rex-daytona template build` once — future `up` runs use it automatically.
+In Rex and ssh, the box `work` is the host `box-work`: open it in Rex or run `ssh box-work`, and a paused box wakes on connect. `box new`, `box`, and `box fork` open a shell only at a terminal; with `--json` or in a script they print the result instead. For new boxes with Claude Code, Codex, Node 22, `uv`, `git`, `ripgrep`, `tmux`, and Rex preinstalled, run `box template build` once; later `box new` runs use it automatically.
 
-Run `rex-daytona <command> --help` for flags.
+Run `box <command> --help` for flags.
 
 ## Defaults & cost
 
-A running box costs from about **$0.07/hr**. Daytona bills the guaranteed 0.5 core (1 vCPU) and 1 GiB RAM as a minimum, plus what the box uses above that. A default box can use up to 16 cores and 32 GiB, about $2.13/hr at full load; `rex-daytona status NAME` shows the limits of yours. A paused box costs about **$0.40/mo** (2 GiB RAM + 8 GiB files). Figures use on-demand [list prices](https://daytona.com/pricing) at 2026-12-19.
+A running box costs from about **$0.07/hr**. Daytona bills the guaranteed 0.5 core (1 vCPU) and 1 GiB RAM as a minimum, plus what the box uses above that. A default box can use up to 16 cores and 32 GiB, about $2.13/hr at full load; `box ls NAME` shows the limits of yours. A paused box costs about **$0.40/mo** (2 GiB RAM + 8 GiB files). Figures use on-demand [list prices](https://daytona.com/pricing) at 2026-12-19.
 
 | Setting | Default | Note |
 |---|---|---|
@@ -61,14 +64,14 @@ A running box costs from about **$0.07/hr**. Daytona bills the guaranteed 0.5 co
 
 ## Security
 
-Protect `DAYTONA_API_KEY` — it reaches every sandbox in your project. `rex-daytona` stores 15m SSH-only tokens (`~/.ssh/rex-daytona.d/*.auth`, `0600`) and only modifies boxes and Rex hosts it created (`managed-by=rex-daytona`, `ssh://daytona-*`).
+Protect `DAYTONA_API_KEY` — it reaches every sandbox in your project. `rex-daytona` stores 15m SSH-only tokens (`~/.ssh/rex-daytona.d/*.auth`, `0600`) and only modifies boxes and Rex hosts it created (`managed-by=rex-daytona`, `ssh://box-*`, and `ssh://daytona-*` from earlier releases).
 
 <details>
 <summary>How it works & benchmarks</summary>
 
 ### Self-renewing SSH
 
-`rex-daytona init-ssh` adds one `Include` line to `~/.ssh/config`, and `up` writes a per-host entry in `~/.ssh/rex-daytona.d/` that refreshes your 15-minute SSH token before each connection. Open sessions stay alive after a token expires; if renewal ever fails, SSH reports `run-rex-daytona-up-<name>.invalid` (run `rex-daytona up <name>` to see why).
+The first `box new` adds one `Include` line to `~/.ssh/config`, and each box gets a per-host entry in `~/.ssh/rex-daytona.d/` that refreshes your 15-minute SSH token before each connection. Open sessions stay alive after a token expires; if renewal ever fails, SSH reports `run-box-<name>.invalid` (run `box <name>` to see why and rewrite the entry).
 
 ### Measured latency & pause (2026-12-19, `us-east-iad-2`)
 
@@ -84,7 +87,7 @@ A process holding 200 MB of RAM survived a 30-second pause with the same PID and
 <details>
 <summary>Rex command-palette picker (experimental)</summary>
 
-Adds a `Daytona Sandboxes...` picker (`cmd+shift+d`) via [lua/rex_daytona.lua](lua/rex_daytona.lua). Paste into your coding agent:
+Adds a `Boxes...` picker (`cmd+shift+d`) via [lua/rex_daytona.lua](lua/rex_daytona.lua). Paste into your coding agent:
 
 ```text
 Wire lua/rex_daytona.lua from github.com/wilbeibi/rex-daytona into ~/.config/rex/init.lua with bin set to ~/.local/bin/rex-daytona and key set to "cmd+shift+d".

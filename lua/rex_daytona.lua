@@ -1,4 +1,4 @@
--- rex_daytona.lua: Rex command-palette picker for Daytona v2 sandboxes.
+-- rex_daytona.lua: Rex command-palette picker for boxes (Daytona v2 sandboxes).
 --
 -- Usage in ~/.config/rex/init.lua (replace the checkout path with yours):
 --   local home = os.getenv("HOME")
@@ -45,14 +45,14 @@ function M.setup(opts)
 
   rex.action{
     name = "daytona_sandboxes",
-    title = "Daytona Sandboxes…",
-    keywords = "daytona sandbox cloud computer vm fork pause extend",
+    title = "Boxes…",
+    keywords = "box daytona sandbox cloud computer vm fork pause extend share",
     run = function()
       local raw = run_cli(bin, { "ls", "--json" }, 15)
       local list = rex.json.decode(raw) or {}
 
       local items = {
-        { id = "__new__", title = "+ New Daytona sandbox…", subtitle = "Create or reconnect to a persistent Linux cloud computer", icon = "plus" },
+        { id = "__new__", title = "+ New box…", subtitle = "Create a persistent Linux cloud computer", icon = "plus" },
       }
       local by_key = {}
       for _, sb in ipairs(list) do
@@ -68,19 +68,19 @@ function M.setup(opts)
       end
 
       local choice = rex.ui.pick{
-        title = "Daytona Sandboxes",
-        placeholder = "Filter sandboxes",
+        title = "Boxes",
+        placeholder = "Filter boxes",
         items = items,
       }
       if not choice then return end
 
       if choice == "__new__" then
         local name = rex.ui.input{
-          title = "Daytona sandbox name",
+          title = "Box name",
           placeholder = "e.g. dev1 (leave blank to auto-name)",
         }
         if name == nil then return end
-        local args = { "up", "--json" }
+        local args = { "new", "--json" }
         if name ~= "" then args[#args + 1] = name end
         local out = run_cli(bin, args, 180)
         local res = rex.json.decode(out)
@@ -91,7 +91,7 @@ function M.setup(opts)
       end
 
       local sb = by_key[choice] or {}
-      local host = sb.rex_host or ("daytona-" .. choice)
+      local host = sb.rex_host or ("box-" .. choice)
 
       local action = rex.ui.pick{
         title = choice,
@@ -101,7 +101,7 @@ function M.setup(opts)
           { id = "extend", title = "Extend lifetime (+2h)", subtitle = "Add 2 hours in place without interrupting terminals", icon = "clock" },
           { id = "fork", title = "Fork (with memory)…", subtitle = "Clone live memory + disk into a new sandbox", icon = "branch" },
           { id = "pause", title = "Pause", subtitle = "Freeze memory + processes to stop compute billing", icon = "moon" },
-          { id = "preview", title = "Preview port…", subtitle = "Generate a signed preview URL and open in browser", icon = "globe" },
+          { id = "share", title = "Share port…", subtitle = "Generate a signed URL for a port and open it in the browser", icon = "globe" },
           { id = "rm", title = "Delete…", subtitle = "Permanently delete sandbox and clean up Rex host", icon = "trash" },
         },
       }
@@ -134,14 +134,14 @@ function M.setup(opts)
       elseif action == "pause" then
         rex.client.queue("client.host.disconnect", { host = host })
         run_cli(bin, { "pause", choice }, 60)
-      elseif action == "preview" then
+      elseif action == "share" then
         local port = rex.ui.input{
-          title = "Port to preview",
+          title = "Port to share",
           placeholder = "8080",
           value = "8080",
         }
         if not port or port == "" then return end
-        local url = trim(run_cli(bin, { "preview", choice, port }, 30))
+        local url = trim(run_cli(bin, { "share", choice, port }, 30))
         if url ~= "" then
           rex.client.queue("client.url.open", { url = url })
         end

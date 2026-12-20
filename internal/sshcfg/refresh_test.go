@@ -182,7 +182,7 @@ func TestSSHResolvesHostThroughRefresh(t *testing.T) {
 		wantUser     string
 	}{
 		{name: "refresh succeeds", refreshExit: 0, wantHostname: "ssh.us.daytona.com", wantUser: testSandbox + "#tok_secret"},
-		{name: "refresh fails", refreshExit: 1, wantHostname: "run-rex-daytona-up-dev1.invalid"},
+		{name: "refresh fails", refreshExit: 1, wantHostname: "run-box-dev1.invalid"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()

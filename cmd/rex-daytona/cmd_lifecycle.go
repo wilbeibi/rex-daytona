@@ -11,11 +11,15 @@ import (
 )
 
 func (e *cliEnv) cmdList(ctx context.Context, args []string) error {
-	fs := e.newFlagSet("ls", "")
+	fs := e.newFlagSet("ls", "[NAME]")
 	all := fs.Bool("all", false, "List all project sandboxes, not only rex-daytona managed")
 	asJSON := fs.Bool("json", false, "Output JSON")
-	if _, err := e.parse(fs, args); err != nil {
+	pos, err := e.parse(fs, args)
+	if err != nil {
 		return err
+	}
+	if len(pos) > 0 {
+		return e.showStatus(ctx, pos[0], *asJSON)
 	}
 
 	a, cleanup, err := e.newApp(true, false)
@@ -32,7 +36,7 @@ func (e *cliEnv) cmdList(ctx context.Context, args []string) error {
 		return e.writeJSON(items)
 	}
 	if len(items) == 0 {
-		fmt.Fprintln(e.stdout, "No sandboxes found.")
+		fmt.Fprintln(e.stdout, "No boxes yet. Create one with: box new")
 		return nil
 	}
 	now := e.now()
@@ -60,20 +64,24 @@ func (e *cliEnv) cmdStatus(ctx context.Context, args []string) error {
 		return err
 	}
 	if len(pos) < 1 {
-		return fmt.Errorf("usage: rex-daytona status <NAME|ID>")
+		return fmt.Errorf("usage: box ls <NAME|ID>")
 	}
+	return e.showStatus(ctx, pos[0], *asJSON)
+}
 
+// showStatus prints one box without waking it: `box ls <name>` and the legacy `status`.
+func (e *cliEnv) showStatus(ctx context.Context, nameOrID string, asJSON bool) error {
 	a, cleanup, err := e.newApp(true, false)
 	if err != nil {
 		return err
 	}
 	defer cleanup()
 
-	st, err := a.Status(ctx, pos[0])
+	st, err := a.Status(ctx, nameOrID)
 	if err != nil {
 		return err
 	}
-	if *asJSON {
+	if asJSON {
 		return e.writeJSON(st)
 	}
 	now := e.now()
@@ -93,7 +101,7 @@ func (e *cliEnv) cmdStatus(ctx context.Context, args []string) error {
 	if st.SSHReady {
 		fmt.Fprintf(e.stdout, "SSH:      ssh %s (the token renews on each connection)\n", st.Host)
 	} else {
-		fmt.Fprintf(e.stdout, "SSH:      no entry on this machine; run: rex-daytona up %s\n", st.Sandbox.Name)
+		fmt.Fprintf(e.stdout, "SSH:      no entry on this machine yet; `box %s` writes it\n", st.Sandbox.Name)
 	}
 	if !st.Sandbox.TimeoutAt.IsZero() {
 		local := st.Sandbox.TimeoutAt.Local()
@@ -112,11 +120,11 @@ func (e *cliEnv) cmdStatus(ctx context.Context, args []string) error {
 		)
 	}
 	if st.Sandbox.State.IsRunning() {
-		fmt.Fprintf(e.stdout, "Extend:   rex-daytona extend %s --by 2h\n", st.Sandbox.Name)
+		fmt.Fprintf(e.stdout, "Extend:   box extend %s --by 2h\n", st.Sandbox.Name)
 	} else if st.SSHReady {
 		fmt.Fprintf(e.stdout, "Wake:     connect to it; ssh and Rex wake a paused sandbox\n")
 	} else {
-		fmt.Fprintf(e.stdout, "Wake:     rex-daytona up %s\n", st.Sandbox.Name)
+		fmt.Fprintf(e.stdout, "Wake:     box %s\n", st.Sandbox.Name)
 	}
 	return nil
 }
@@ -130,7 +138,7 @@ func (e *cliEnv) cmdExtend(ctx context.Context, args []string) error {
 		return err
 	}
 	if len(pos) < 1 {
-		return fmt.Errorf("usage: rex-daytona extend <NAME|ID> [--by 2h]")
+		return fmt.Errorf("usage: box extend <NAME|ID> [--by 2h]")
 	}
 
 	a, cleanup, err := e.newApp(true, false)
@@ -162,7 +170,7 @@ func (e *cliEnv) cmdPause(ctx context.Context, args []string) error {
 		return err
 	}
 	if len(pos) < 1 {
-		return fmt.Errorf("usage: rex-daytona pause <NAME|ID>")
+		return fmt.Errorf("usage: box pause <NAME|ID>")
 	}
 	a, cleanup, err := e.newApp(true, false)
 	if err != nil {
@@ -185,7 +193,7 @@ func (e *cliEnv) cmdResume(ctx context.Context, args []string) error {
 		return err
 	}
 	if len(pos) < 1 {
-		return fmt.Errorf("usage: rex-daytona resume <NAME|ID>")
+		return fmt.Errorf("usage: box resume <NAME|ID>")
 	}
 
 	a, cleanup, err := e.newApp(true, !*noRegister)
@@ -205,8 +213,8 @@ func (e *cliEnv) cmdResume(ctx context.Context, args []string) error {
 	return nil
 }
 
-func (e *cliEnv) cmdPreview(ctx context.Context, args []string) error {
-	fs := e.newFlagSet("preview", "<NAME|ID> <PORT>")
+func (e *cliEnv) cmdPreview(ctx context.Context, cmdName string, args []string) error {
+	fs := e.newFlagSet(cmdName, "<NAME|ID> <PORT>")
 	ttl := fs.Duration("ttl", time.Hour, "Signed preview URL TTL")
 	public := fs.Bool("public", false, "Expose port publicly without a token")
 	asJSON := fs.Bool("json", false, "Output JSON")
@@ -215,7 +223,7 @@ func (e *cliEnv) cmdPreview(ctx context.Context, args []string) error {
 		return err
 	}
 	if len(pos) < 2 {
-		return fmt.Errorf("usage: rex-daytona preview <NAME|ID> <PORT>")
+		return fmt.Errorf("usage: box %s <NAME|ID> <PORT>", cmdName)
 	}
 	port, err := strconv.Atoi(pos[1])
 	if err != nil {
@@ -242,43 +250,56 @@ func (e *cliEnv) cmdPreview(ctx context.Context, args []string) error {
 func (e *cliEnv) cmdRemove(ctx context.Context, args []string) error {
 	fs := e.newFlagSet("rm", "<NAME|ID>")
 	keepHost := fs.Bool("keep-host", false, "Keep the host entry in local Rex")
-	yes := fs.Bool("yes", false, "Confirm permanent deletion")
-	yesShort := fs.Bool("y", false, "Confirm permanent deletion (shorthand)")
+	yes := fs.Bool("yes", false, "Delete without asking")
+	yesShort := fs.Bool("y", false, "Delete without asking (shorthand)")
 	pos, err := e.parse(fs, args)
 	if err != nil {
 		return err
 	}
 	if len(pos) < 1 {
-		return fmt.Errorf("usage: rex-daytona rm <NAME|ID> --yes")
+		return fmt.Errorf("usage: box rm <NAME|ID>")
 	}
 	confirmed := *yes || *yesShort
+	// At a terminal, rm asks. Elsewhere, no answer can come, so without --yes it
+	// keeps the dry run and exit code 2 that scripts already rely on.
+	ask := !confirmed && e.interactive()
 
-	a, cleanup, err := e.newApp(true, !*keepHost && confirmed)
+	a, cleanup, err := e.newApp(true, !*keepHost && (confirmed || ask))
 	if err != nil {
 		return err
 	}
 	defer cleanup()
 
-	res, err := a.Remove(ctx, app.RemoveOptions{
-		NameOrID: pos[0],
-		KeepHost: *keepHost,
-		Yes:      confirmed,
-	})
+	opts := app.RemoveOptions{NameOrID: pos[0], KeepHost: *keepHost, Yes: confirmed}
+	res, err := a.Remove(ctx, opts)
 	if err != nil {
 		return err
 	}
 	if res.DryRun {
-		fmt.Fprintln(e.stdout, "Dry-run: would permanently delete:")
-		fmt.Fprintf(e.stdout, "  Sandbox:  %s (%s, state=%s)\n", res.Sandbox.Name, res.Sandbox.ID, res.Sandbox.State)
+		w := e.stdout
+		if ask {
+			w = e.stderr
+		}
+		fmt.Fprintln(w, "This permanently deletes:")
+		fmt.Fprintf(w, "  Box:      %s (%s, state=%s)\n", res.Sandbox.Name, res.Sandbox.ID, res.Sandbox.State)
 		if res.SSHFile != "" {
-			fmt.Fprintf(e.stdout, "  SSH conf: %s\n", res.SSHFile)
+			fmt.Fprintf(w, "  SSH conf: %s\n", res.SSHFile)
 		}
 		if !*keepHost && res.Host != "" {
-			fmt.Fprintf(e.stdout, "  Rex host: %s\n", res.Host)
+			fmt.Fprintf(w, "  Rex host: %s\n", res.Host)
 		}
-		return exitError{
-			code: 2,
-			msg:  fmt.Sprintf("Pass --yes to confirm: rex-daytona rm --yes %s", pos[0]),
+		if !ask {
+			return exitError{
+				code: 2,
+				msg:  fmt.Sprintf("Pass --yes to confirm: box rm --yes %s", pos[0]),
+			}
+		}
+		if !e.confirm("Delete "+pos[0]+"?", false) {
+			return exitError{code: 2, msg: "Kept " + pos[0]}
+		}
+		opts.Yes = true
+		if _, err := a.Remove(ctx, opts); err != nil {
+			return err
 		}
 	}
 	fmt.Fprintf(e.stdout, "Removed %s\n", pos[0])
