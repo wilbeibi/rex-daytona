@@ -8,7 +8,7 @@ Set Shell "bash"
 Set FontFamily "Hack"
 Set FontSize 24
 Set LineHeight 1.15
-Set Width 1320
+Set Width 1400
 Set Height 580
 Set Padding 32
 Set WindowBar Colorful
@@ -27,17 +27,23 @@ Sleep 300ms
 Show
 
 Sleep 400ms
-Type "rex-daytona up work" Enter
-Sleep 4.5s
+Type "box new work" Enter
+Sleep 4.4s
 
-Type "rex-daytona pause work" Enter
+Type "uname -s" Enter
+Sleep 900ms
+
+Type "exit" Enter
+Sleep 500ms
+
+Type "box pause work" Enter
 Sleep 1.0s
 
-Type "rex-daytona ls" Enter
-Sleep 1.3s
+Type "box ls" Enter
+Sleep 1.4s
 
-Type "# Next week: click daytona-work in Rex (or ssh)" Enter
+Type "# Next week: click box-work in Rex, or just:" Enter
 Sleep 450ms
 
-Type "ssh daytona-work uname -s" Enter
-Sleep 2.6s
+Type "box work" Enter
+Sleep 3.0s

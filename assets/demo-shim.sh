@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
 # Staged demo shim for assets/demo.tape.
-# Replays rex-daytona's Daytona glyph chase loader and measured output formats
-# without making Daytona API calls.
+# Replays box's Daytona glyph chase loader and its measured output formats
+# without making Daytona API calls. The "remote" shell is a local bash with a
+# Daytona-style prompt; real boxes print the same lines.
 
+# _daytona_chase DURATION "AT|STEP"... animates the loader on stderr.
 _daytona_chase() {
-  local name="$1"
-  python3 - "$name" <<'PY'
+  python3 - "$@" <<'PY'
 import math, sys, time
 
-name = sys.argv[1]
+duration = float(sys.argv[1])
+steps = [(float(a), label) for a, label in (arg.split("|", 1) for arg in sys.argv[2:])]
 bars = [
     [(54.445, 48.434), (88.634, 48.434), (88.634, 131.057), (54.445, 131.057)],
     [(88.634, 84.613), (173.246, 0.000), (197.422, 24.175), (112.809, 108.788)],
@@ -52,14 +54,6 @@ for r in range(rows):
         row.append((mask, hits, total))
     grid.append(row)
 
-steps = [
-    (0.00, f"creating sandbox {name}"),
-    (0.85, "starting rex server"),
-    (1.55, f"writing ssh entry daytona-{name}"),
-    (2.15, f"registering rex host daytona-{name}"),
-    (2.75, "checking rex over ssh"),
-]
-duration = 3.40
 out = sys.stderr
 out.write("\x1b[?25l")
 out.flush()
@@ -105,30 +99,47 @@ out.flush()
 PY
 }
 
-rex-daytona() {
+# _remote_shell NAME stands in for the ssh session that box opens: a login shell,
+# so `exit` prints what a real session prints.
+_remote_shell() {
+  local home
+  home=$(mktemp -d)
+  printf '%s\n' \
+    "PS1='\[\e[38;5;111m\]daytona:$1\[\e[0m\] ~ \$ '" \
+    'uname() { echo Linux; }' > "$home/.bash_profile"
+  HOME="$home" bash --login -i
+  printf 'Connection to box-%s closed.\n' "$1" >&2
+}
+
+box() {
   case "${1:-}" in
-    up)
+    new)
       local name="${2:-work}"
-      _daytona_chase "$name"
-      printf 'Sandbox %s (sbx_T3G4...-us-east-iad-2) created\n' "$name"
-      printf 'Template: rex-daytona-dev\n'
-      printf 'Rex host: daytona-%s (ssh://daytona-%s) [added]\n' "$name" "$name"
-      printf 'Try: rex -S daytona-%s new\n' "$name"
+      _daytona_chase 3.4 \
+        "0|creating sandbox $name" \
+        "0.85|starting rex server" \
+        "1.55|writing ssh entry box-$name" \
+        "2.15|registering rex host box-$name" \
+        "2.75|checking rex over ssh"
+      printf '%s is ready (Rex host box-%s)\n' "$name" "$name" >&2
+      _remote_shell "$name"
       ;;
     pause)
-      local name="${2:-work}"
       sleep 0.15
-      printf 'Paused %s\n' "$name"
+      printf 'Paused %s\n' "${2:-work}"
       ;;
     ls)
       sleep 0.10
-      printf 'NAME  STATE   LEFT  REGION         REX HOST      ID\n'
-      printf 'work  paused  -     us-east-iad-2  daytona-work  sbx_T3G4...-us-east-iad-2\n'
+      printf 'NAME  STATE   LEFT  SIZE                        REGION         REX HOST  ID\n'
+      printf 'work  paused  -     0.5-16 cores, 1-32 GiB RAM  us-east-iad-2  box-work  sbx_T3G4...\n'
+      ;;
+    *)
+      local name="$1"
+      _daytona_chase 1.7 \
+        "0|finding $name" \
+        "0.3|waking sandbox $name (paused)" \
+        "1.2|writing ssh entry box-$name"
+      _remote_shell "$name"
       ;;
   esac
-}
-
-ssh() {
-  sleep 0.22
-  printf 'Linux\n'
 }
