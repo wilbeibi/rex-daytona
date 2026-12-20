@@ -1,16 +1,16 @@
 # rex-daytona
 
-Cloud Linux boxes for [Rex](https://www.superlogical.com/rex), powered by [Daytona](https://www.daytona.com).
+Persistent cloud Linux dev boxes over plain ssh, for coding agents like Claude Code and Codex. Powered by [Daytona](https://www.daytona.com); each box also shows up in [Rex](https://www.superlogical.com/rex).
 
 <p align="center">
   <img src="assets/demo.gif" width="760" alt="Terminal demo: rbox new work drops into a shell on the new box; then rbox pause work, rbox ls, and rbox work wakes it and reconnects" />
 </p>
 
-`rbox new` starts a Linux dev box on [Daytona](https://www.daytona.com), adds it to Rex, and drops you into a shell. Pause it to stop compute charges; connecting again wakes it with your processes intact.
+`rbox new` starts a Linux box and drops you into a shell. Leave an agent working there while your laptop sleeps. Pause the box to stop compute charges (about $0.40/mo paused); connecting again wakes it with your processes intact. Each box is a normal ssh host (`ssh work.rbox`), and if you use Rex, it is a Rex host too.
 
 ## Install
 
-Requires macOS or Linux and a [Daytona](https://www.daytona.com) v2 API key (`DAYTONA_API_KEY`).
+Requires macOS or Linux and a [Daytona](https://www.daytona.com) v2 API key (`DAYTONA_API_KEY`). Rex is optional.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/wilbeibi/rex-daytona/main/install.sh | sh
@@ -64,7 +64,7 @@ A running box costs from about **$0.07/hr**. Daytona bills the guaranteed 0.5 co
 
 ## Security
 
-Protect `DAYTONA_API_KEY` — it reaches every sandbox in your project. `rex-daytona` stores 15m SSH-only tokens (`~/.ssh/rex-daytona.d/*.auth`, `0600`) and only modifies boxes and Rex hosts it created (`managed-by=rex-daytona`, `ssh://*.rbox`, and `ssh://daytona-*` from v0.1.0).
+Protect `DAYTONA_API_KEY` — it reaches every sandbox in your project. `rex-daytona` stores 15m SSH-only tokens (`~/.ssh/rex-daytona.d/*.auth`, `0600`) and only modifies boxes and Rex hosts it created (`managed-by=rex-daytona`, `ssh://*.rbox`).
 
 <details>
 <summary>How it works & benchmarks</summary>
