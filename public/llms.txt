@@ -1,0 +1,56 @@
+# rbox (rex-daytona)
+
+> Persistent cloud Linux dev boxes over plain ssh, for coding agents like Claude Code and Codex. Powered by Daytona; each box is a normal ssh host (`NAME.rbox`), and also a Rex host if you use Rex (optional).
+
+`rbox new` creates a Linux box on Daytona and drops you into a shell. Leave an agent working while your laptop sleeps, pause the box to stop compute charges (about $0.40/mo paused), and reconnect later with processes intact.
+
+## Facts
+- Binary names: `rex-daytona` and symlink `rbox` (installed to `~/.local/bin/`)
+- Language & license: Go (1.27.5+ to build from source), MIT License
+- Platforms: macOS and Linux (`darwin`/`linux`, `arm64`/`amd64`)
+- Requirements: Daytona v2 API key (`DAYTONA_API_KEY`); Rex is optional
+- Site: https://rbox.pages.dev/
+- Repository: https://github.com/wilbeibi/rex-daytona
+- Latest release: https://github.com/wilbeibi/rex-daytona/releases/tag/v0.2.0
+- Affiliation: Unofficial project, not affiliated with Superlogical or Daytona
+
+## Install
+```sh
+curl -fsSL https://raw.githubusercontent.com/wilbeibi/rex-daytona/main/install.sh | sh
+export DAYTONA_API_KEY=...   # or put DAYTONA_API_KEY=... in ~/.config/env.conf
+rbox new
+```
+The installer downloads a prebuilt binary, verifies its SHA-256 checksum, installs `~/.local/bin/rex-daytona`, and links `~/.local/bin/rbox` unless another program owns `rbox`. Short redirect: `curl -fsSL https://rbox.pages.dev/install.sh | sh`.
+
+## Commands
+- `rbox` — go to your box; with none, offers to create one
+- `rbox new [name]` — create a box and go to it (named like `brisk-otter` if omitted)
+- `rbox <name>` — go to a box, waking it if paused
+- `rbox <name> <command>` — run a command there; exits with its status
+- `rbox ls [name]` — list boxes, or show one in detail
+- `rbox share <name> <port>` — print an expiring URL for a port (`--public` for no login)
+- `rbox pause <name>` — freeze RAM & disk, stop compute billing
+- `rbox fork <name> [new]` — copy disk + live memory into a new box and go to it
+- `rbox rm <name>` — delete permanently (asks first; `--yes` for scripts)
+- `rbox template build` — build a template with Claude Code, Codex, Node 22, `uv`, `git`, `ripgrep`, `tmux`, and Rex preinstalled
+
+Each box `<name>` is also reachable as `ssh <name>.rbox` and in Rex as `<name>.rbox`; a paused box wakes on connect. `rbox new`, `rbox`, and `rbox fork` open a shell only at a terminal; with `--json` or in a script they print the result instead.
+
+## How it works
+- First `rbox new` adds one `Include` line to `~/.ssh/config`.
+- Each box gets a per-host entry in `~/.ssh/rex-daytona.d/` that refreshes a 15-minute SSH token before each connection.
+- Open sessions stay alive after a token expires; if renewal fails, SSH reports `run-rbox-<name>.invalid`.
+- Measured on 2026-12-19 (`us-east-iad-2`): `ssh <host> true` took 1.8 s running and 2.9 s paused; `rex -S <host> ls` took 2.2 s running and 2.9 s paused. A process holding 200 MB of RAM survived a 30-second pause with the same PID. In a separate US test with `--region earth`, the box landed in Frankfurt (~2.4 s SSH).
+
+## Defaults & cost (Daytona on-demand list prices, 2026-12-19)
+- Running: from about $0.07/hr (0.5 core / 1 vCPU, 1 GiB RAM minimum; scales up to 16 cores and 32 GiB, about $2.13/hr at full load). `--cpu-max 2 --memory-max 4` caps a box at about $0.27/hr.
+- Paused: about $0.40/mo (2 GiB RAM + 8 GiB files).
+- Region: `earth` (1.0x); pass `--region us` (1.15x) to stay in the US.
+- Lifetime: `24h` (`--timeout`); pauses 24h after last wake, next connection wakes it.
+- Idle: off (`--idle`); opt in with `--idle 15m`.
+- Storage: ~$0.08/GiB-mo, first 5 GiB free; `rm --yes` stops sandbox billing (a built template image stays billed).
+
+## Security
+- Protect `DAYTONA_API_KEY`: it reaches every sandbox in your Daytona project.
+- Stores 15-minute SSH-only tokens in `~/.ssh/rex-daytona.d/*.auth` (`0600`).
+- Only modifies boxes labeled `managed-by=rex-daytona` and Rex hosts matching `ssh://*.rbox`.

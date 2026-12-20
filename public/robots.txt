@@ -1,0 +1,9 @@
+# rbox (rex-daytona) — https://rbox.pages.dev/
+# Canonical summary for LLM crawlers: https://rbox.pages.dev/llms.txt
+
+User-agent: *
+Allow: /llms.txt
+Allow: /sitemap.xml
+Allow: /
+
+Sitemap: https://rbox.pages.dev/sitemap.xml
