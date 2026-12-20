@@ -3,12 +3,15 @@ package main
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/wilbeibi/rex-daytona/internal/app"
 	"github.com/wilbeibi/rex-daytona/internal/daytona"
+	"github.com/wilbeibi/rex-daytona/internal/sshcfg"
 )
 
 // workProvider is a project holding one running box, "work", that records deletes.
@@ -16,6 +19,14 @@ type workProvider struct {
 	createOnlyProvider
 	deleted []string
 	more    []daytona.SandboxSummary // listed after work, never resolvable
+	// impostor, when set, answers every lookup of "work" after the first: Daytona
+	// does not keep names unique.
+	impostor *daytona.SandboxSummary
+	lookups  int
+}
+
+func (p *workProvider) Fork(_ context.Context, _, name, rexHost string, _ bool) (daytona.SandboxSummary, error) {
+	return daytona.SandboxSummary{ID: "sbx_" + name, Name: name, State: daytona.StateStarted, RexHost: rexHost}, nil
 }
 
 var workBox = daytona.SandboxSummary{
@@ -24,7 +35,14 @@ var workBox = daytona.SandboxSummary{
 }
 
 func (p *workProvider) Resolve(_ context.Context, ref string) (daytona.SandboxSummary, error) {
-	if ref == workBox.Name || ref == workBox.ID {
+	if ref == workBox.Name {
+		p.lookups++
+		if p.impostor != nil && p.lookups > 1 {
+			return *p.impostor, nil
+		}
+		return workBox, nil
+	}
+	if ref == workBox.ID {
 		return workBox, nil
 	}
 	return daytona.SandboxSummary{}, daytona.ErrNotFound
@@ -189,6 +207,8 @@ func TestBareBoxGoesToTheOnlyBoxOrAsksWhichOne(t *testing.T) {
 		{name: "pick by number", more: []daytona.SandboxSummary{other}, input: "1\n", wantSSH: true},
 		{name: "pick by name", more: []daytona.SandboxSummary{other}, input: "work\n", wantSSH: true},
 		{name: "no choice", more: []daytona.SandboxSummary{other}, input: "\n"},
+		// A box being deleted is still listed for some seconds; it is not a choice.
+		{name: "one box and one being deleted", more: []daytona.SandboxSummary{{ID: "sbx_old", Name: "old", State: daytona.StateDestroying}}, wantSSH: true},
 	} {
 		c := newTestCLI(t)
 		c.tty = true
@@ -202,5 +222,41 @@ func TestBareBoxGoesToTheOnlyBoxOrAsksWhichOne(t *testing.T) {
 		if gotSSH != tc.wantSSH || len(c.provider.created) != 0 {
 			t.Errorf("%s: ssh = %v, created %d; want ssh into work.rbox: %v", tc.name, c.ssh, len(c.provider.created), tc.wantSSH)
 		}
+	}
+}
+
+// rm deletes the box it showed in the confirmation, even if the name meanwhile
+// resolves to another sandbox.
+func TestRmDeletesTheBoxItShowed(t *testing.T) {
+	c := newTestCLI(t)
+	c.tty = true
+	c.env.stdin = strings.NewReader("y\n")
+	p := withWorkBox(c)
+	p.impostor = &daytona.SandboxSummary{ID: "sbx_impostor", Name: "work", State: daytona.StateStarted, Labels: workBox.Labels}
+	if err := c.env.run(context.Background(), []string{"rm", "work"}); err != nil {
+		t.Fatalf("rm: %v", err)
+	}
+	if !reflect.DeepEqual(p.deleted, []string{workBox.ID}) {
+		t.Errorf("deleted %v, want only %s", p.deleted, workBox.ID)
+	}
+}
+
+// Like new, fork adds the ssh Include line, or the fork's host would not resolve.
+func TestForkAddsTheSSHInclude(t *testing.T) {
+	c := newTestCLI(t)
+	p := withWorkBox(c)
+	cfg := filepath.Join(t.TempDir(), "config")
+	if err := os.WriteFile(cfg, []byte("Host other\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	c.env.newApp = func(bool, bool) (*app.App, func(), error) {
+		return &app.App{Provider: p, SSH: c.store, SSHConfigPath: cfg}, func() {}, nil
+	}
+	if err := c.env.run(context.Background(), []string{"fork", "work", "copy"}); err != nil {
+		t.Fatalf("fork: %v", err)
+	}
+	data, _ := os.ReadFile(cfg)
+	if !strings.Contains(string(data), sshcfg.IncludeLine) {
+		t.Errorf("ssh config lacks %q after fork:\n%s", sshcfg.IncludeLine, data)
 	}
 }

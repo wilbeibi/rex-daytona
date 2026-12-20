@@ -266,3 +266,20 @@ func fileExists(path string) bool {
 	_, err := os.Stat(path)
 	return err == nil
 }
+
+// An entry that names a binary which has since moved cannot renew its token. It
+// must not count as installed, or `rbox NAME` would skip rewriting it.
+func TestInstalledRequiresTheCurrentBinary(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), ManagedDirName)
+	old := &Store{Dir: dir, RefreshBin: "/opt/old/rex-daytona"}
+	if _, err := old.WriteHost(entryWith("tok", time.Now().Add(TokenTTL))); err != nil {
+		t.Fatal(err)
+	}
+	if !old.Installed(testAlias, testSandbox) {
+		t.Fatal("entry is not installed for the binary that wrote it")
+	}
+	moved := &Store{Dir: dir, RefreshBin: "/opt/new/rex-daytona"}
+	if moved.Installed(testAlias, testSandbox) {
+		t.Error("entry naming /opt/old counts as installed for /opt/new")
+	}
+}

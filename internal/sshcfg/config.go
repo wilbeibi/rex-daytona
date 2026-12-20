@@ -304,7 +304,7 @@ func (s *Store) WriteHost(entry HostEntry) (string, error) {
 	var b strings.Builder
 	b.WriteString("# Managed by rex-daytona. Do not edit; `rbox <name>` rewrites it.\n")
 	b.WriteString("# ssh runs the command below before each connection. It renews the token in the included file.\n")
-	fmt.Fprintf(&b, "Match originalhost %s exec \"%s ssh-refresh %s %s\"\n", entry.Alias, bin, auth, entry.SandboxID)
+	b.WriteString(matchLine(entry.Alias, bin, auth, entry.SandboxID) + "\n")
 	fmt.Fprintf(&b, "  Include %s\n", auth)
 	fmt.Fprintf(&b, "Host %s\n", entry.Alias)
 	// Reached only when the refresh fails; the name is the error message ssh shows.
@@ -435,18 +435,34 @@ func (s *Store) Refresh(alias, sandboxID string, now time.Time, mint func() (Hos
 	return nil
 }
 
-// Installed reports whether the ssh entry for alias exists and renews tokens for sandboxID.
+// matchLine is the line of an entry that makes ssh run the refresh before connecting.
+func matchLine(alias, bin, auth, sandboxID string) string {
+	return fmt.Sprintf("Match originalhost %s exec \"%s ssh-refresh %s %s\"", alias, bin, auth, sandboxID)
+}
+
+// Installed reports whether the ssh entry for alias exists and renews tokens for
+// sandboxID through this binary. An entry naming a binary that has since moved
+// cannot renew anything, so it counts as missing and the next connect rewrites it.
 func (s *Store) Installed(alias, sandboxID string) bool {
 	path, err := s.PathFor(alias)
 	if err != nil || sandboxID == "" {
+		return false
+	}
+	bin, err := s.refreshBin()
+	if err != nil {
+		return false
+	}
+	auth, err := s.AuthPathFor(alias)
+	if err != nil {
 		return false
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return false
 	}
+	want := matchLine(alias, bin, auth, sandboxID)
 	for _, line := range strings.Split(string(data), "\n") {
-		if strings.HasPrefix(line, "Match originalhost "+alias+" exec ") && strings.HasSuffix(line, " "+sandboxID+"\"") {
+		if line == want {
 			return true
 		}
 	}

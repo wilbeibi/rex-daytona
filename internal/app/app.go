@@ -309,6 +309,8 @@ type ListItem struct {
 	// SSHReady reports whether this machine has the ssh entry for the sandbox.
 	// With it, ssh and Rex can connect, and wake a paused sandbox, without rex-daytona.
 	SSHReady bool `json:"ssh_ready"`
+	// Host is the ssh and Rex host this tool uses for the sandbox.
+	Host string `json:"host"`
 }
 
 // List returns Daytona sandboxes (managed by rex-daytona by default, or all). Never wakes paused sandboxes.
@@ -320,7 +322,7 @@ func (a *App) List(ctx context.Context, all bool) ([]ListItem, error) {
 	items := make([]ListItem, 0, len(sandboxes))
 	for _, sb := range sandboxes {
 		alias, _ := a.hostAliasFor(sb)
-		items = append(items, ListItem{SandboxSummary: sb, SSHReady: a.SSH.Installed(alias, sb.ID)})
+		items = append(items, ListItem{SandboxSummary: sb, SSHReady: a.SSH.Installed(alias, sb.ID), Host: alias})
 	}
 	return items, nil
 }

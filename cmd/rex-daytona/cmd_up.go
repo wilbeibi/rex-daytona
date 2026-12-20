@@ -267,6 +267,11 @@ func (e *cliEnv) cmdFork(ctx context.Context, args []string) error {
 	}
 	cleanup = sync.OnceFunc(cleanup) // closed before ssh replaces the process, and by defer otherwise
 	defer cleanup()
+	if !*noRegister {
+		if err := e.ensureInclude(a); err != nil {
+			return err
+		}
+	}
 	progress, stopProgress := e.startProgress(*asJSON, "forking "+pos[0])
 	defer stopProgress()
 	a.Progress = progress

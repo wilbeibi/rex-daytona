@@ -91,7 +91,7 @@ function M.setup(opts)
       end
 
       local sb = by_key[choice] or {}
-      local host = sb.rex_host or (choice .. ".rbox")
+      local host = sb.host or (choice .. ".rbox")
 
       local action = rex.ui.pick{
         title = choice,

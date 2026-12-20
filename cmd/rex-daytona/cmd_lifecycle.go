@@ -298,6 +298,10 @@ func (e *cliEnv) cmdRemove(ctx context.Context, args []string) error {
 			return exitError{code: 2, msg: "Kept " + pos[0]}
 		}
 		opts.Yes = true
+		if res.Sandbox.ID != "" {
+			// Daytona does not keep names unique: delete the box that was shown.
+			opts.NameOrID = res.Sandbox.ID
+		}
 		if _, err := a.Remove(ctx, opts); err != nil {
 			return err
 		}

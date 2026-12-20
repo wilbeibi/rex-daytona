@@ -174,11 +174,18 @@ func (e *cliEnv) cmdBare(ctx context.Context) error {
 	}
 	progress, stopProgress := e.startProgress(false, "listing boxes")
 	a.Progress = progress
-	items, err := a.List(ctx, false)
+	all, err := a.List(ctx, false)
 	stopProgress()
 	cleanup()
 	if err != nil {
 		return err
+	}
+	// Daytona lists a deleted box for some seconds; it is no box to go to.
+	var items []app.ListItem
+	for _, it := range all {
+		if !it.State.IsGone() {
+			items = append(items, it)
+		}
 	}
 	switch len(items) {
 	case 0:
