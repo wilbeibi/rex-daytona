@@ -2,6 +2,7 @@ package daytona
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"os"
@@ -110,6 +111,12 @@ func (c *Client) Create(ctx context.Context, spec CreateSpec) (SandboxSummary, e
 		policy.OnIdleTimeout = sdk.LifecycleActionPause
 	}
 
+	// The SDK derives the key from Name when none is given, and the server keeps that
+	// binding after the sandbox is deleted. Up already refuses a taken name, so each
+	// create gets its own key; otherwise recreating a name with different options
+	// fails with a 409 CONFLICT. The SDK's own retries within this call reuse it.
+	key := "rbox-" + rand.Text()
+
 	var (
 		sb  *sdk.Sandbox
 		err error
@@ -118,6 +125,7 @@ func (c *Client) Create(ctx context.Context, spec CreateSpec) (SandboxSummary, e
 	if spec.Snapshot != "" {
 		sb, err = c.sdk.CreateFromSnapshot(ctx, spec.Snapshot, &sdk.CreateFromSnapshotOptions{
 			Name:            spec.Name,
+			IdempotencyKey:  key,
 			Labels:          labels,
 			LifecyclePolicy: policy,
 			Region:          spec.Region,
@@ -126,6 +134,7 @@ func (c *Client) Create(ctx context.Context, spec CreateSpec) (SandboxSummary, e
 	} else {
 		opts := &sdk.CreateOptions{
 			Name:            spec.Name,
+			IdempotencyKey:  key,
 			Labels:          labels,
 			LifecyclePolicy: policy,
 			Region:          spec.Region,
