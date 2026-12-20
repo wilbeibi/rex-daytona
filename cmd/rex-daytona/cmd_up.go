@@ -64,7 +64,9 @@ func (e *cliEnv) cmdUp(ctx context.Context, cmdName string, args []string) error
 		return err
 	}
 	defer cleanup()
-	a.Progress = e.progress()
+	progress, stopProgress := e.startProgress(*asJSON, "connecting to Daytona")
+	defer stopProgress()
+	a.Progress = progress
 
 	res, err := a.Up(ctx, app.UpOptions{
 		Name:       name,
@@ -86,6 +88,7 @@ func (e *cliEnv) cmdUp(ctx context.Context, cmdName string, args []string) error
 		return err
 	}
 	a.Progress("ready")
+	stopProgress()
 	if *asJSON {
 		return e.writeJSON(res)
 	}
@@ -159,7 +162,9 @@ func (e *cliEnv) cmdOpen(ctx context.Context, args []string) error {
 		return err
 	}
 	defer cleanup()
-	a.Progress = e.progress()
+	progress, stopProgress := e.startProgress(*asJSON, "connecting to Daytona")
+	defer stopProgress()
+	a.Progress = progress
 
 	res, err := a.Open(ctx, app.OpenOptions{
 		NameOrID:   pos[0],
@@ -169,6 +174,7 @@ func (e *cliEnv) cmdOpen(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	stopProgress()
 	if *asJSON {
 		return e.writeJSON(res)
 	}
@@ -195,7 +201,9 @@ func (e *cliEnv) cmdFork(ctx context.Context, args []string) error {
 		return err
 	}
 	defer cleanup()
-	a.Progress = e.progress()
+	progress, stopProgress := e.startProgress(*asJSON, "forking "+pos[0])
+	defer stopProgress()
+	a.Progress = progress
 
 	res, err := a.Fork(ctx, app.ForkOptions{
 		Source:     pos[0],
@@ -207,6 +215,7 @@ func (e *cliEnv) cmdFork(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	stopProgress()
 	if *asJSON {
 		return e.writeJSON(res)
 	}

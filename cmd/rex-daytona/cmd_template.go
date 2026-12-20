@@ -40,6 +40,8 @@ Run "rex-daytona template <subcommand> --help" for the flags of a subcommand.
 		if !*asJSON {
 			fmt.Fprintf(e.stdout, "Building template image %s (git, node 22, claude, codex, uv, rex)...\n", *name)
 		}
+		_, stopProgress := e.startProgress(*asJSON, "building template image "+*name)
+		defer stopProgress()
 		info, err := a.BuildTemplate(ctx, daytona.TemplateSpec{
 			Name:       *name,
 			Region:     *region,
@@ -48,6 +50,7 @@ Run "rex-daytona template <subcommand> --help" for the flags of a subcommand.
 		if err != nil {
 			return err
 		}
+		stopProgress()
 		if *asJSON {
 			return e.writeJSON(info)
 		}

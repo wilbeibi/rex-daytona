@@ -144,13 +144,23 @@ func (e *cliEnv) parse(fs *flag.FlagSet, args []string) ([]string, error) {
 	return parseFlagsInterspersed(fs, args)
 }
 
-// progress returns a printer for app.App.Progress. It writes one stderr line per
-// step, stamped with the time since the command started, so a slow step is visible.
-func (e *cliEnv) progress() func(step string) {
+// startProgress returns a step callback for app.App.Progress and a stop function.
+// On an interactive terminal (unless --json is set), it animates the Daytona glyph
+// on stderr without an elapsed-seconds counter; otherwise it prints one timestamped
+// line per step so scripts and tests keep seeing every milestone.
+func (e *cliEnv) startProgress(asJSON bool, initialStep string) (func(step string), func()) {
+	if !asJSON && isTTYWriter(e.stderr) {
+		sp := newChaseSpinner(e.stderr, detectTerminalPalette(), time.Second/spinnerFPS, initialStep)
+		return func(step string) {
+			if step != "ready" {
+				sp.SetStep(step)
+			}
+		}, sp.Stop
+	}
 	start := e.now()
 	return func(step string) {
 		fmt.Fprintf(e.stderr, "[%5.1fs] %s\n", e.now().Sub(start).Seconds(), step)
-	}
+	}, func() {}
 }
 
 // versionString names the commit the binary was built from, so an installed copy
