@@ -108,7 +108,8 @@ _remote_shell() {
     "PS1='\[\e[38;5;111m\]daytona:$1\[\e[0m\] ~ \$ '" \
     'uname() { echo Linux; }' > "$home/.bash_profile"
   HOME="$home" bash --login -i
-  printf 'Connection to %s.rbox closed.\n' "$1" >&2
+  # ssh names the Daytona gateway here, as measured on 2026-12-20.
+  printf 'Connection to ssh.fra-1.eu-central.daytona.com closed.\n' >&2
 }
 
 rbox() {
@@ -130,8 +131,8 @@ rbox() {
       ;;
     ls)
       sleep 0.10
-      printf 'NAME  STATE   LEFT  SIZE                        REGION         REX HOST   ID\n'
-      printf 'work  paused  -     0.5-16 cores, 1-32 GiB RAM  us-east-iad-2  work.rbox  sbx_T3G4...\n'
+      printf 'NAME  STATE   LEFT  SIZE                        REGION            REX HOST   ID\n'
+      printf 'work  paused  -     0.5-16 cores, 1-32 GiB RAM  eu-central-fra-1  work.rbox  sbx_T3G4...\n'
       ;;
     *)
       local name="$1"

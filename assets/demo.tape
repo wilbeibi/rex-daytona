@@ -8,7 +8,7 @@ Set Shell "bash"
 Set FontFamily "Hack"
 Set FontSize 24
 Set LineHeight 1.15
-Set Width 1400
+Set Width 1480
 Set Height 580
 Set Padding 32
 Set WindowBar Colorful
