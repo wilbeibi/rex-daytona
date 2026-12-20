@@ -13,7 +13,7 @@ permissions:
   deployments: write
 
 env:
-  PAGES_PROJECT: rbox
+  PAGES_PROJECT: rbox-dev
 
 jobs:
   deploy:

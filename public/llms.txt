@@ -9,7 +9,7 @@
 - Language & license: Go (1.27.5+ to build from source), MIT License
 - Platforms: macOS and Linux (`darwin`/`linux`, `arm64`/`amd64`)
 - Requirements: Daytona v2 API key (`DAYTONA_API_KEY`); Rex is optional
-- Site: https://rbox.pages.dev/
+- Site: https://rbox-dev.pages.dev/
 - Repository: https://github.com/wilbeibi/rex-daytona
 - Latest release: https://github.com/wilbeibi/rex-daytona/releases/tag/v0.2.0
 - Affiliation: Unofficial project, not affiliated with Superlogical or Daytona
@@ -20,7 +20,7 @@ curl -fsSL https://raw.githubusercontent.com/wilbeibi/rex-daytona/main/install.s
 export DAYTONA_API_KEY=...   # or put DAYTONA_API_KEY=... in ~/.config/env.conf
 rbox new
 ```
-The installer downloads a prebuilt binary, verifies its SHA-256 checksum, installs `~/.local/bin/rex-daytona`, and links `~/.local/bin/rbox` unless another program owns `rbox`. Short redirect: `curl -fsSL https://rbox.pages.dev/install.sh | sh`.
+The installer downloads a prebuilt binary, verifies its SHA-256 checksum, installs `~/.local/bin/rex-daytona`, and links `~/.local/bin/rbox` unless another program owns `rbox`. Short redirect: `curl -fsSL https://rbox-dev.pages.dev/install.sh | sh`.
 
 ## Commands
 - `rbox` — go to your box; with none, offers to create one

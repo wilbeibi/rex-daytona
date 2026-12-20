@@ -31,4 +31,4 @@ just deploy
 
 ## Changing the Pages project name or URL
 
-One variable sets the Cloudflare Pages project name (`rbox`) in `justfile` (`project`) and in `.github/workflows/deploy.yml` (`PAGES_PROJECT`). If you change the site URL from `https://rbox.pages.dev`, update `justfile`, `public/index.html`, `public/robots.txt`, `public/sitemap.xml`, and `public/llms.txt`.
+One variable sets the Cloudflare Pages project name (`rbox-dev`) in `justfile` (`project`) and in `.github/workflows/deploy.yml` (`PAGES_PROJECT`). If you change the site URL from `https://rbox-dev.pages.dev`, update `justfile`, `public/index.html`, `public/robots.txt`, `public/sitemap.xml`, and `public/llms.txt`.

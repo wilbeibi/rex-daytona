@@ -1,5 +1,5 @@
-project := "rbox"
-site_url := "https://rbox.pages.dev"
+project := "rbox-dev"
+site_url := "https://rbox-dev.pages.dev"
 
 # list available recipes
 default:
