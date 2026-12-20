@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -469,5 +470,79 @@ func TestForkRollsBackOnBootstrapFailureAndUsesClock(t *testing.T) {
 	}
 	if len(fp.deletedIDs) != 1 || fp.deletedIDs[0] != "sbx_badfork" {
 		t.Fatalf("expected Fork rollback delete of sbx_badfork, got %v", fp.deletedIDs)
+	}
+}
+
+// Daytona does not keep sandbox names unique, and the ssh entry and the Rex host are
+// keyed by name. A fork onto a name in use would repoint that sandbox's entry at the
+// fork, and a fork that then failed to attach would remove the entry. Fork must refuse
+// before it asks Daytona for anything.
+func TestForkRefusesANameThatIsInUse(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		labels func(alias string) map[string]string
+	}{
+		{"a sandbox rex-daytona created", managedLabels},
+		{"a sandbox it did not create", func(string) map[string]string { return nil }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := context.Background()
+			fp, fr := newFakeProvider(), newFakeRex()
+			sshDir := t.TempDir()
+			a := &App{Provider: fp, SSH: &sshcfg.Store{Dir: sshDir}, Rex: fr}
+
+			if _, err := a.Up(ctx, UpOptions{Name: "src"}); err != nil {
+				t.Fatalf("Up(src): %v", err)
+			}
+			taken := daytona.SandboxSummary{
+				ID: "sbx_original", Name: "taken", State: daytona.StateStarted,
+				Labels: tc.labels("daytona-taken"),
+			}
+			fp.sandboxes[taken.ID] = taken
+			entry := filepath.Join(sshDir, "daytona-taken.conf")
+			if err := os.WriteFile(entry, []byte("# entry of sbx_original\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			fr.registered["daytona-taken"] = "ssh://daytona-taken"
+
+			_, err := a.Fork(ctx, ForkOptions{Source: "src", NewName: "taken", CopyMemory: true})
+			if err == nil || !strings.Contains(err.Error(), `"taken"`) {
+				t.Fatalf("Fork onto a name in use: err = %v, want an error naming it", err)
+			}
+			if fp.lastForkMem != nil {
+				t.Error("Fork asked Daytona to fork before refusing")
+			}
+			if _, ok := fp.sandboxes[taken.ID]; !ok || len(fp.deletedIDs) != 0 {
+				t.Errorf("the sandbox that holds the name was deleted: deleted=%v", fp.deletedIDs)
+			}
+			if got, err := os.ReadFile(entry); err != nil || string(got) != "# entry of sbx_original\n" {
+				t.Errorf("its ssh entry changed: %q, err=%v", got, err)
+			}
+			if fr.registered["daytona-taken"] != "ssh://daytona-taken" || len(fr.removed) != 0 {
+				t.Errorf("its Rex host changed: registered=%v removed=%v", fr.registered, fr.removed)
+			}
+		})
+	}
+}
+
+// Daytona lists a deleted sandbox as destroying for some seconds after rm (seen live,
+// 2026-12-19). Its name is free again: `rm NAME` followed by `fork SRC NAME` must work.
+func TestForkReusesTheNameOfADeletedSandbox(t *testing.T) {
+	for _, state := range []daytona.SandboxState{daytona.StateDestroying, daytona.StateDestroyed} {
+		ctx := context.Background()
+		fp := newFakeProvider()
+		a := &App{Provider: fp, SSH: &sshcfg.Store{Dir: t.TempDir()}}
+		if _, err := a.Up(ctx, UpOptions{Name: "src"}); err != nil {
+			t.Fatalf("Up(src): %v", err)
+		}
+		fp.sandboxes["sbx_gone"] = daytona.SandboxSummary{ID: "sbx_gone", Name: "again", State: state, Labels: managedLabels("daytona-again")}
+
+		res, err := a.Fork(ctx, ForkOptions{Source: "src", NewName: "again", CopyMemory: true})
+		if err != nil {
+			t.Fatalf("holder %s: Fork: %v", state, err)
+		}
+		if res.Sandbox.ID != "sbx_again" || res.Host != "daytona-again" {
+			t.Errorf("holder %s: fork = %s on %s, want sbx_again on daytona-again", state, res.Sandbox.ID, res.Host)
+		}
 	}
 }

@@ -394,6 +394,17 @@ func (a *App) Fork(ctx context.Context, opts ForkOptions) (UpResult, error) {
 	if err != nil {
 		return UpResult{}, err
 	}
+	// Daytona does not keep names unique, while the ssh entry and the Rex host are
+	// keyed by name. A second sandbox with this name would take over the entry of the
+	// first, and discard would remove that entry if the fork then failed to attach.
+	switch existing, err := a.find(ctx, opts.NewName); {
+	case err == nil && existing.State.IsGone():
+		// A deleted sandbox is still listed for some seconds; its name is free.
+	case err == nil:
+		return UpResult{}, fmt.Errorf("a sandbox named %q already exists (%s); choose another name for the fork", opts.NewName, existing.ID)
+	case !errors.Is(err, daytona.ErrNotFound):
+		return UpResult{}, err
+	}
 	a.step("forking %s as %s", src.Name, opts.NewName)
 	forked, err := a.Provider.Fork(ctx, src.ID, opts.NewName, alias, opts.CopyMemory)
 	if err != nil {

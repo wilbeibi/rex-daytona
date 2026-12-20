@@ -329,6 +329,10 @@ func (c *Client) Fork(ctx context.Context, srcID, newName, rexHost string, copyM
 		Wait:   90 * time.Second,
 	})
 	if err != nil {
+		// The SDK returns the new sandbox with the error once Daytona accepted the
+		// fork. It has no labels yet, so ls would hide it and rm would refuse it
+		// while it stays billed.
+		deleteBestEffort(ctx, forked)
 		return SandboxSummary{}, fmt.Errorf("fork sandbox: %w", err)
 	}
 	// A fork carries none of its source's labels (seen live, 2026-12-19). Without
