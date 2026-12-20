@@ -10,18 +10,18 @@ import (
 	"github.com/wilbeibi/rex-daytona/internal/sshcfg"
 )
 
-// `box new work` must never attach to, or take the ssh entry of, a box that already
+// `rbox new work` must never attach to, or take the ssh entry of, a box that already
 // has the name: Daytona does not keep names unique.
 func TestNewRefusesANameInUse(t *testing.T) {
 	fp := newFakeProvider()
-	fp.sandboxes["sbx_work"] = daytona.SandboxSummary{ID: "sbx_work", Name: "work", State: daytona.StateStarted, Labels: managedLabels("box-work")}
+	fp.sandboxes["sbx_work"] = daytona.SandboxSummary{ID: "sbx_work", Name: "work", State: daytona.StateStarted, Labels: managedLabels("work.rbox")}
 	a := &App{Provider: fp, SSH: &sshcfg.Store{Dir: t.TempDir()}}
 
 	_, err := a.Up(context.Background(), UpOptions{Name: "work", CreateOnly: true})
 	if err == nil || !strings.Contains(err.Error(), "already exists") {
 		t.Fatalf("err = %v, want a name-in-use error", err)
 	}
-	if fp.createCount != 0 || a.SSH.Installed("box-work", "sbx_work") {
+	if fp.createCount != 0 || a.SSH.Installed("work.rbox", "sbx_work") {
 		t.Errorf("created %d sandboxes or wrote an entry for the existing box", fp.createCount)
 	}
 }
@@ -37,9 +37,9 @@ func TestConnectWakesOnlyWhatNeedsIt(t *testing.T) {
 		wantWoke  bool
 	}{
 		// The common case: ssh renews the token itself, so Connect must not mint one.
-		{name: "running with entry", state: daytona.StateStarted, label: "box-work", installed: true, wantHost: "box-work"},
-		{name: "paused with entry", state: daytona.StatePaused, label: "box-work", installed: true, wantHost: "box-work", wantWoke: true},
-		{name: "running without entry", state: daytona.StateStarted, label: "box-work", wantHost: "box-work"},
+		{name: "running with entry", state: daytona.StateStarted, label: "work.rbox", installed: true, wantHost: "work.rbox"},
+		{name: "paused with entry", state: daytona.StatePaused, label: "work.rbox", installed: true, wantHost: "work.rbox", wantWoke: true},
+		{name: "running without entry", state: daytona.StateStarted, label: "work.rbox", wantHost: "work.rbox"},
 		{name: "legacy alias", state: daytona.StatePaused, label: "daytona-work", installed: true, wantHost: "daytona-work", wantWoke: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -72,16 +72,16 @@ func TestConnectWakesOnlyWhatNeedsIt(t *testing.T) {
 	}
 
 	a := &App{Provider: newFakeProvider(), SSH: &sshcfg.Store{Dir: t.TempDir()}}
-	if _, err := a.Connect(ctx, "nope"); !errors.Is(err, daytona.ErrNotFound) || !strings.Contains(err.Error(), "box new nope") {
-		t.Errorf("unknown box: err = %v, want not-found naming `box new nope`", err)
+	if _, err := a.Connect(ctx, "nope"); !errors.Is(err, daytona.ErrNotFound) || !strings.Contains(err.Error(), "rbox new nope") {
+		t.Errorf("unknown box: err = %v, want not-found naming `rbox new nope`", err)
 	}
 }
 
-// box-<name> is a shape people use for their own hosts. `rm` of a name with no
+// <name>.rbox may name a host people added to Rex themselves. `rm` of a name with no
 // sandbox and no ssh entry from this tool must leave such a Rex host alone.
 func TestRemoveOfAMissingBoxKeepsAForeignRexHost(t *testing.T) {
 	fr := newFakeRex()
-	fr.registered["box-ghost"] = "ssh://box-ghost"
+	fr.registered["ghost.rbox"] = "ssh://ghost.rbox"
 	a := &App{Provider: newFakeProvider(), SSH: &sshcfg.Store{Dir: t.TempDir()}, Rex: fr}
 
 	if _, err := a.Remove(context.Background(), RemoveOptions{NameOrID: "ghost", Yes: true}); err != nil {

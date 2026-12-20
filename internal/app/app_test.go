@@ -423,7 +423,7 @@ func TestRemoveDryRunRequiresYesAndConvergesOn404(t *testing.T) {
 	if len(fp.deletedIDs) != 0 {
 		t.Fatalf("dry-run deleted sandbox: %v", fp.deletedIDs)
 	}
-	if _, err := os.Stat(filepath.Join(sshDir, "box-src.conf")); err != nil {
+	if _, err := os.Stat(filepath.Join(sshDir, "src.rbox.conf")); err != nil {
 		t.Fatalf("dry-run removed SSH config: %v", err)
 	}
 
@@ -432,17 +432,17 @@ func TestRemoveDryRunRequiresYesAndConvergesOn404(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Fork: %v", err)
 	}
-	if fp.lastForkMem == nil || !*fp.lastForkMem || res.Host != "box-branch1" {
+	if fp.lastForkMem == nil || !*fp.lastForkMem || res.Host != "branch1.rbox" {
 		t.Fatalf("unexpected fork result: %+v", res)
 	}
 	delete(fp.sandboxes, "sbx_branch1")
 	if _, err := a.Remove(ctx, RemoveOptions{NameOrID: "branch1", Yes: true}); err != nil {
 		t.Fatalf("Remove 404 sandbox: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(sshDir, "box-branch1.conf")); !errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(filepath.Join(sshDir, "branch1.rbox.conf")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("expected SSH config removed on 404 convergence, err=%v", err)
 	}
-	if _, stillReg := fr.registered["box-branch1"]; stillReg {
+	if _, stillReg := fr.registered["branch1.rbox"]; stillReg {
 		t.Fatal("expected Rex host removed on 404 convergence")
 	}
 }
@@ -461,8 +461,8 @@ func TestForkRollsBackOnBootstrapFailureAndUsesClock(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Up(auto-name): %v", err)
 	}
-	if !regexp.MustCompile(`^[a-z]+-[a-z]+$`).MatchString(res.Sandbox.Name) || res.Host != "box-"+res.Sandbox.Name {
-		t.Fatalf("auto-name = %q on %q, want two words on box-<name>", res.Sandbox.Name, res.Host)
+	if !regexp.MustCompile(`^[a-z]+-[a-z]+$`).MatchString(res.Sandbox.Name) || res.Host != res.Sandbox.Name+".rbox" {
+		t.Fatalf("auto-name = %q on %q, want two words on <name>.rbox", res.Sandbox.Name, res.Host)
 	}
 
 	fp.execErr = errors.New("bootstrap failed")
@@ -542,8 +542,8 @@ func TestForkReusesTheNameOfADeletedSandbox(t *testing.T) {
 		if err != nil {
 			t.Fatalf("holder %s: Fork: %v", state, err)
 		}
-		if res.Sandbox.ID != "sbx_again" || res.Host != "box-again" {
-			t.Errorf("holder %s: fork = %s on %s, want sbx_again on box-again", state, res.Sandbox.ID, res.Host)
+		if res.Sandbox.ID != "sbx_again" || res.Host != "again.rbox" {
+			t.Errorf("holder %s: fork = %s on %s, want sbx_again on again.rbox", state, res.Sandbox.ID, res.Host)
 		}
 	}
 }

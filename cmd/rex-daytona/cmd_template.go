@@ -9,18 +9,18 @@ import (
 
 func (e *cliEnv) cmdTemplate(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("usage: box template <build|status> [flags]")
+		return fmt.Errorf("usage: rbox template <build|status> [flags]")
 	}
 	sub, subArgs := args[0], args[1:]
 	switch sub {
 	case "-h", "-help", "--help":
-		fmt.Fprint(e.stdout, `Usage: box template <build|status> [flags]
+		fmt.Fprint(e.stdout, `Usage: rbox template <build|status> [flags]
 
 Subcommands:
   build   Build the rex-daytona-dev image that new sandboxes start from
   status  Show whether the image is built
 
-Run "box template <subcommand> --help" for the flags of a subcommand.
+Run "rbox template <subcommand> --help" for the flags of a subcommand.
 `)
 		return nil
 	case "build":

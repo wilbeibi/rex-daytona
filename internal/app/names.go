@@ -41,7 +41,7 @@ func (a *App) freeName(ctx context.Context) (string, error) {
 			return "", err
 		}
 	}
-	return "", fmt.Errorf("could not pick an unused name; pass one, e.g. `box new dev1`")
+	return "", fmt.Errorf("could not pick an unused name; pass one, e.g. `rbox new dev1`")
 }
 
 var errNameTaken = errors.New("name taken")
@@ -58,6 +58,6 @@ func (a *App) checkNameFree(ctx context.Context, name string) error {
 		// A deleted sandbox is still listed for some seconds; its name is free.
 		return nil
 	}
-	return fmt.Errorf("%w: a box named %q already exists (%s); connect with `box %s` or choose another name",
+	return fmt.Errorf("%w: a box named %q already exists (%s); connect with `rbox %s` or choose another name",
 		errNameTaken, name, existing.ID, name)
 }

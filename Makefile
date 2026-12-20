@@ -5,12 +5,12 @@ PREFIX ?= $(HOME)/.local
 build:
 	go build -o bin/rex-daytona ./cmd/rex-daytona
 
-# The ssh entries that `box` writes name the installed binary, so keep this path stable.
-# `box` is a symlink to it, never written over a file that is not ours.
+# The ssh entries that `rbox` writes name the installed binary, so keep this path stable.
+# `rbox` is a symlink to it, never written over a file that is not ours.
 install: build
 	install -d $(PREFIX)/bin
 	install -m 0755 bin/rex-daytona $(PREFIX)/bin/rex-daytona
-	@link=$(PREFIX)/bin/box; \
+	@link=$(PREFIX)/bin/rbox; \
 	if [ -L "$$link" ] && [ "$$(readlink "$$link")" = rex-daytona ]; then :; \
 	elif [ -e "$$link" ] || [ -L "$$link" ]; then echo "Left $$link alone because another program owns it" >&2; \
 	else ln -s rex-daytona "$$link" && echo "Linked $$link -> rex-daytona"; fi

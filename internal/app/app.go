@@ -49,7 +49,7 @@ var ErrNotManaged = errors.New("sandbox was not created by rex-daytona")
 type notFoundError struct{ name string }
 
 func (e notFoundError) Error() string {
-	return fmt.Sprintf("no box named %q; run `box ls` to list boxes, or `box new %s` to create it", e.name, e.name)
+	return fmt.Sprintf("no box named %q; run `rbox ls` to list boxes, or `rbox new %s` to create it", e.name, e.name)
 }
 
 func (e notFoundError) Unwrap() error { return daytona.ErrNotFound }
@@ -148,7 +148,7 @@ type UpOptions struct {
 	NoRegister bool
 	SkipVerify bool
 	// CreateOnly makes Up refuse a name already in use instead of connecting to that
-	// sandbox. `box new` sets it; the legacy `up` does not.
+	// sandbox. `rbox new` sets it; the legacy `up` does not.
 	CreateOnly bool
 }
 
@@ -202,7 +202,7 @@ func (a *App) Up(ctx context.Context, opts UpOptions) (UpResult, error) {
 		}
 	}
 	if !opts.NoRegister && a.SSHConfigPath != "" && !sshcfg.HasSSHInclude(a.SSHConfigPath) {
-		return UpResult{}, fmt.Errorf("%s is missing %q; run `box init-ssh` first", a.SSHConfigPath, sshcfg.IncludeLine)
+		return UpResult{}, fmt.Errorf("%s is missing %q; run `rbox init-ssh` first", a.SSHConfigPath, sshcfg.IncludeLine)
 	}
 	if !explicitName {
 		name, err := a.freeName(ctx)
@@ -557,7 +557,7 @@ func (a *App) Remove(ctx context.Context, opts RemoveOptions) (RemoveResult, err
 
 	sshFile, _ := a.SSH.PathFor(alias)
 	// With no sandbox behind the name, only a leftover ssh entry shows that this
-	// tool made the Rex host. box-<name> is a common shape, and a Rex host the user
+	// tool made the Rex host. A Rex host the user added under <name>.rbox, or a
 	// added under it must survive `rm` of a name that does not exist.
 	keepHost := opts.KeepHost
 	if !found {

@@ -40,8 +40,8 @@ type cliEnv struct {
 	stderr io.Writer
 	now    func() time.Time
 	newApp func(needDaytona, needRex bool) (*app.App, func(), error)
-	// interactive reports whether a person is at a terminal: only then do `box`,
-	// `box new`, and `box fork` open a shell, and only then does anything prompt.
+	// interactive reports whether a person is at a terminal: only then do `rbox`,
+	// `rbox new`, and `rbox fork` open a shell, and only then does anything prompt.
 	interactive func() bool
 	// execSSH runs ssh with these arguments in place of this process.
 	execSSH func(args []string) error
@@ -109,7 +109,7 @@ func (e *cliEnv) newFlagSet(name, args string) *flag.FlagSet {
 	fs.SetOutput(e.stderr)
 	fs.Usage = func() {
 		w := fs.Output()
-		usage := "Usage: box " + name
+		usage := "Usage: rbox " + name
 		if args != "" {
 			usage += " " + args
 		}
@@ -311,20 +311,20 @@ func formatRemaining(now, target time.Time) string {
 }
 
 func (e *cliEnv) usage() {
-	fmt.Fprintf(e.stderr, `box: cloud Linux boxes for Rex, powered by Daytona
+	fmt.Fprintf(e.stderr, `rbox: cloud Linux boxes for Rex, powered by Daytona
 
 Usage:
-  box                        Go to your box (offers to create one if you have none)
-  box <name> [command]       Go to a box, waking it if paused; or run a command there
-  box new [name]             Create a box and go to it (named for you if you omit name)
-  box ls [name]              List boxes, or show one in detail
-  box share <name> <port>    Print a URL for a port (--public for no login)
-  box pause <name>           Pause a box; connecting wakes it with processes intact
-  box fork <name> [new]      Copy a box, memory included, and go to the copy
-  box rm <name>              Delete a box permanently
+  rbox                        Go to your box (offers to create one if you have none)
+  rbox <name> [command]       Go to a box, waking it if paused; or run a command there
+  rbox new [name]             Create a box and go to it (named for you if you omit name)
+  rbox ls [name]              List boxes, or show one in detail
+  rbox share <name> <port>    Print a URL for a port (--public for no login)
+  rbox pause <name>           Pause a box; connecting wakes it with processes intact
+  rbox fork <name> [new]      Copy a box, memory included, and go to the copy
+  rbox rm <name>              Delete a box permanently
 
-In Rex and ssh, box <name> is the host box-<name>.
-More: extend, template, version. Run "box <command> --help" for flags.
+In Rex and ssh, the box <name> is the host <name>.rbox.
+More: extend, template, version. Run "rbox <command> --help" for flags.
 `)
 }
 

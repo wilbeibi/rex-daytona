@@ -19,8 +19,8 @@ type workProvider struct {
 }
 
 var workBox = daytona.SandboxSummary{
-	ID: "sbx_work", Name: "work", State: daytona.StateStarted, RexHost: "box-work",
-	Labels: map[string]string{daytona.LabelManagedBy: daytona.LabelManagedVal, daytona.LabelRexHost: "box-work"},
+	ID: "sbx_work", Name: "work", State: daytona.StateStarted, RexHost: "work.rbox",
+	Labels: map[string]string{daytona.LabelManagedBy: daytona.LabelManagedVal, daytona.LabelRexHost: "work.rbox"},
 }
 
 func (p *workProvider) Resolve(_ context.Context, ref string) (daytona.SandboxSummary, error) {
@@ -57,10 +57,10 @@ func TestBoxNameHandsTheRestToSSHUntouched(t *testing.T) {
 		args    []string
 		wantSSH []string
 	}{
-		{args: []string{"work"}, wantSSH: []string{"--", "box-work"}},
+		{args: []string{"work"}, wantSSH: []string{"--", "work.rbox"}},
 		// Flags after the name belong to the remote command, not to box or ssh.
-		{args: []string{"work", "ls", "-la", "--json"}, wantSSH: []string{"--", "box-work", "ls", "-la", "--json"}},
-		{args: []string{"ssh", "work", "uptime"}, wantSSH: []string{"--", "box-work", "uptime"}},
+		{args: []string{"work", "ls", "-la", "--json"}, wantSSH: []string{"--", "work.rbox", "ls", "-la", "--json"}},
+		{args: []string{"ssh", "work", "uptime"}, wantSSH: []string{"--", "work.rbox", "uptime"}},
 		{args: []string{"nope"}},
 		{args: []string{"--bogus"}},
 	} {
@@ -99,9 +99,9 @@ func TestNewOpensAShellOnlyAtATerminal(t *testing.T) {
 		if len(c.provider.created) != 1 {
 			t.Fatalf("%v tty=%v: created %d boxes, want 1", tc.args, tc.tty, len(c.provider.created))
 		}
-		gotSSH := len(c.ssh) == 1 && reflect.DeepEqual(c.ssh[0], []string{"--", "box-dev1"})
+		gotSSH := len(c.ssh) == 1 && reflect.DeepEqual(c.ssh[0], []string{"--", "dev1.rbox"})
 		if gotSSH != tc.wantSSH || (!tc.wantSSH && len(c.ssh) != 0) {
-			t.Errorf("%v tty=%v: ssh = %v, want ssh into box-dev1: %v", tc.args, tc.tty, c.ssh, tc.wantSSH)
+			t.Errorf("%v tty=%v: ssh = %v, want ssh into dev1.rbox: %v", tc.args, tc.tty, c.ssh, tc.wantSSH)
 		}
 	}
 }
@@ -109,8 +109,8 @@ func TestNewOpensAShellOnlyAtATerminal(t *testing.T) {
 func TestNewAndForkRefuseNamesThatCollide(t *testing.T) {
 	for _, args := range [][]string{
 		{"new", "ls"}, {"new", "Share"}, {"fork", "work", "rm"},
-		// box-work would share the host, and so the ssh entry, of a box named work.
-		{"new", "box-work"}, {"fork", "work", "daytona-x"},
+		// work.rbox would share the host, and so the ssh entry, of a box named work.
+		{"new", "work.rbox"}, {"fork", "work", "daytona-x"},
 	} {
 		c := newTestCLI(t)
 		withWorkBox(c)
@@ -198,9 +198,9 @@ func TestBareBoxGoesToTheOnlyBoxOrAsksWhichOne(t *testing.T) {
 		if err := c.env.run(context.Background(), nil); err != nil {
 			t.Fatalf("%s: %v", tc.name, err)
 		}
-		gotSSH := len(c.ssh) == 1 && reflect.DeepEqual(c.ssh[0], []string{"--", "box-work"})
+		gotSSH := len(c.ssh) == 1 && reflect.DeepEqual(c.ssh[0], []string{"--", "work.rbox"})
 		if gotSSH != tc.wantSSH || len(c.provider.created) != 0 {
-			t.Errorf("%s: ssh = %v, created %d; want ssh into box-work: %v", tc.name, c.ssh, len(c.provider.created), tc.wantSSH)
+			t.Errorf("%s: ssh = %v, created %d; want ssh into work.rbox: %v", tc.name, c.ssh, len(c.provider.created), tc.wantSSH)
 		}
 	}
 }

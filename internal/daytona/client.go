@@ -467,7 +467,7 @@ func (c *Client) Extend(ctx context.Context, id string, add time.Duration) (Sand
 		return SandboxSummary{}, err
 	}
 	if sb.State() != sdk.SandboxStateStarted {
-		return SandboxSummary{}, fmt.Errorf("%w (state=%s): run `box %s` to wake it first", ErrNotRunning, sb.State(), sb.Info().Name)
+		return SandboxSummary{}, fmt.Errorf("%w (state=%s): run `rbox %s` to wake it first", ErrNotRunning, sb.State(), sb.Info().Name)
 	}
 
 	info := sb.Info()

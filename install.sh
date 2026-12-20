@@ -70,12 +70,12 @@ install -m 0755 "${TMPDIR}/rex-daytona" "${BINDIR}/rex-daytona"
 
 echo "Installed $("${BINDIR}/rex-daytona" version) to ${BINDIR}/rex-daytona" >&2
 
-# `box` is the everyday name: a symlink, never written over a file that is not ours.
-link="${BINDIR}/box"
+# `rbox` is the everyday name: a symlink, never written over a file that is not ours.
+link="${BINDIR}/rbox"
 if [ -L "$link" ] && [ "$(readlink "$link")" = "rex-daytona" ]; then
   :
 elif [ -e "$link" ] || [ -L "$link" ]; then
-  echo "Left ${link} alone because another program owns it; use rex-daytona, or: alias box=rex-daytona" >&2
+  echo "Left ${link} alone because another program owns it; use rex-daytona, or: alias rbox=rex-daytona" >&2
 else
   ln -s rex-daytona "$link"
   echo "Linked ${link} -> rex-daytona" >&2
@@ -83,11 +83,11 @@ fi
 
 case ":${PATH}:" in
   *":${BINDIR}:"*)
-    found=$(command -v box 2>/dev/null || true)
+    found=$(command -v rbox 2>/dev/null || true)
     if [ -n "$found" ] && [ "$found" != "$link" ]; then
-      echo "Note: ${found} comes before ${link} on your PATH, so 'box' runs that program" >&2
+      echo "Note: ${found} comes before ${link} on your PATH, so 'rbox' runs that program" >&2
     fi
-    echo "Start with: box new" >&2
+    echo "Start with: rbox new" >&2
     ;;
-  *) echo "Add ${BINDIR} to your PATH, then run: box new" >&2 ;;
+  *) echo "Add ${BINDIR} to your PATH, then run: rbox new" >&2 ;;
 esac

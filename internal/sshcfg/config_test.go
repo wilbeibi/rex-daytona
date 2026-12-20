@@ -15,13 +15,13 @@ func TestAliasForAndManagedChecks(t *testing.T) {
 		want    string
 		wantErr bool
 	}{
-		{in: "dev1", want: "box-dev1"},
-		{in: "box-dev1", want: "box-dev1"},
+		{in: "dev1", want: "dev1.rbox"},
+		{in: "dev1.rbox", want: "dev1.rbox"},
 		// Releases before `box` named hosts daytona-<name>; such a sandbox keeps its alias.
 		{in: "daytona-dev1", want: "daytona-dev1"},
-		{in: "feat.auth_2", want: "box-feat.auth_2"},
-		{in: strings.Repeat("a", 59), want: "box-" + strings.Repeat("a", 59)}, // 63 chars
-		{in: strings.Repeat("a", 60), wantErr: true},                          // 64 chars
+		{in: "feat.auth_2", want: "feat.auth_2.rbox"},
+		{in: strings.Repeat("a", 58), want: strings.Repeat("a", 58) + ".rbox"}, // 63 chars
+		{in: strings.Repeat("a", 59), wantErr: true},                           // 64 chars
 		{in: "bad name", wantErr: true},
 		{in: "../escape", wantErr: true},
 		{in: "bad\ninject", wantErr: true},
@@ -49,10 +49,10 @@ func TestAliasForAndManagedChecks(t *testing.T) {
 		}
 	}
 
-	if IsManagedAlias("prod") || IsManagedAlias("box-") || IsManagedAlias("daytona-") || IsManagedAlias("-bad") {
+	if IsManagedAlias("prod") || IsManagedAlias(".rbox") || IsManagedAlias("daytona-") || IsManagedAlias("-bad") {
 		t.Fatal("IsManagedAlias accepted unmanaged or invalid alias")
 	}
-	if IsManagedEndpoint("ssh://prod") || IsManagedEndpoint("ssh://box-") || IsManagedEndpoint("ssh://daytona-") || IsManagedEndpoint("box-dev1") {
+	if IsManagedEndpoint("ssh://prod") || IsManagedEndpoint("ssh://.rbox") || IsManagedEndpoint("ssh://work.rbox.example.com") || IsManagedEndpoint("ssh://daytona-") || IsManagedEndpoint("dev1.rbox") {
 		t.Fatal("IsManagedEndpoint accepted unmanaged endpoint")
 	}
 }

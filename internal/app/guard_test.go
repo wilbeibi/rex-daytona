@@ -124,13 +124,13 @@ func TestFailedAttachLeavesNothingBehind(t *testing.T) {
 			if _, ok := fp.sandboxes["sbx_branch"]; ok {
 				t.Error("the fork is still there")
 			}
-			if store.Installed("box-branch", "sbx_branch") {
+			if store.Installed("branch.rbox", "sbx_branch") {
 				t.Error("the fork's ssh entry is still there")
 			}
-			if _, ok := fr.registered["box-branch"]; ok {
+			if _, ok := fr.registered["branch.rbox"]; ok {
 				t.Error("the fork's Rex host is still there")
 			}
-			if _, ok := fp.sandboxes["sbx_src"]; !ok || !store.Installed("box-src", "sbx_src") {
+			if _, ok := fp.sandboxes["sbx_src"]; !ok || !store.Installed("src.rbox", "sbx_src") {
 				t.Error("the source sandbox or its ssh entry was removed")
 			}
 		})
@@ -163,7 +163,7 @@ func TestMissingSandboxErrorNamesItAndTheNextStep(t *testing.T) {
 			t.Errorf("%s: err = %v, want ErrNotFound", name, err)
 			continue
 		}
-		for _, want := range []string{`"nope"`, "box ls"} {
+		for _, want := range []string{`"nope"`, "rbox ls"} {
 			if !strings.Contains(err.Error(), want) {
 				t.Errorf("%s: error %q does not contain %q", name, err, want)
 			}

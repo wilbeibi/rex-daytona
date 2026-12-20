@@ -88,7 +88,7 @@ func (f *upFlags) options(name string, createOnly bool) app.UpOptions {
 }
 
 // ensureInclude adds the managed Include line to ~/.ssh/config if it is missing, so
-// a first `box new` needs no setup step. It says so on stderr when it changes the file.
+// a first `rbox new` needs no setup step. It says so on stderr when it changes the file.
 func (e *cliEnv) ensureInclude(a *app.App) error {
 	if a.SSHConfigPath == "" {
 		return nil
@@ -178,7 +178,7 @@ func (e *cliEnv) printProvisioned(res app.UpResult) {
 // not build a Daytona client first. It prints nothing unless it fails.
 func (e *cliEnv) cmdSSHRefresh(ctx context.Context, args []string) error {
 	if len(args) != 2 {
-		return fmt.Errorf("usage: rex-daytona ssh-refresh <AUTH_FILE> <SANDBOX_ID> (ssh runs this; `box <name>` writes the entry that calls it)")
+		return fmt.Errorf("usage: rex-daytona ssh-refresh <AUTH_FILE> <SANDBOX_ID> (ssh runs this; `rbox <name>` writes the entry that calls it)")
 	}
 	authPath, sandboxID := args[0], args[1]
 	alias := strings.TrimSuffix(filepath.Base(authPath), ".auth")
@@ -197,7 +197,7 @@ func (e *cliEnv) cmdSSHRefresh(ctx context.Context, args []string) error {
 	defer cleanup()
 	a.SSH = store
 	if err := a.RefreshSSH(ctx, alias, sandboxID); err != nil {
-		return fmt.Errorf("%w; run `box %s` to repair it", err, sshcfg.NameOf(alias))
+		return fmt.Errorf("%w; run `rbox %s` to repair it", err, sshcfg.NameOf(alias))
 	}
 	return nil
 }
@@ -212,7 +212,7 @@ func (e *cliEnv) cmdOpen(ctx context.Context, cmdName string, args []string) err
 		return err
 	}
 	if len(pos) < 1 {
-		return fmt.Errorf("usage: box %s <NAME|ID>", cmdName)
+		return fmt.Errorf("usage: rbox %s <NAME|ID>", cmdName)
 	}
 
 	a, cleanup, err := e.newApp(true, !*noRegister)
@@ -251,7 +251,7 @@ func (e *cliEnv) cmdFork(ctx context.Context, args []string) error {
 		return err
 	}
 	if len(pos) < 1 {
-		return fmt.Errorf("usage: box fork <SRC> [NEW_NAME]")
+		return fmt.Errorf("usage: rbox fork <SRC> [NEW_NAME]")
 	}
 	newName := ""
 	if len(pos) > 1 {
@@ -291,6 +291,6 @@ func (e *cliEnv) cmdFork(ctx context.Context, args []string) error {
 		return e.execSSH(sshArgs(res.Host, nil))
 	}
 	fmt.Fprintf(e.stdout, "Forked %s -> %s (%s)\n", pos[0], res.Host, res.Endpoint)
-	fmt.Fprintf(e.stdout, "Connect: box %s\n", res.Sandbox.Name)
+	fmt.Fprintf(e.stdout, "Connect: rbox %s\n", res.Sandbox.Name)
 	return nil
 }

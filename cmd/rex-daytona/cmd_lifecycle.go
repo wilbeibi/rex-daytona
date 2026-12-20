@@ -36,7 +36,7 @@ func (e *cliEnv) cmdList(ctx context.Context, args []string) error {
 		return e.writeJSON(items)
 	}
 	if len(items) == 0 {
-		fmt.Fprintln(e.stdout, "No boxes yet. Create one with: box new")
+		fmt.Fprintln(e.stdout, "No boxes yet. Create one with: rbox new")
 		return nil
 	}
 	now := e.now()
@@ -64,12 +64,12 @@ func (e *cliEnv) cmdStatus(ctx context.Context, args []string) error {
 		return err
 	}
 	if len(pos) < 1 {
-		return fmt.Errorf("usage: box ls <NAME|ID>")
+		return fmt.Errorf("usage: rbox ls <NAME|ID>")
 	}
 	return e.showStatus(ctx, pos[0], *asJSON)
 }
 
-// showStatus prints one box without waking it: `box ls <name>` and the legacy `status`.
+// showStatus prints one box without waking it: `rbox ls <name>` and the legacy `status`.
 func (e *cliEnv) showStatus(ctx context.Context, nameOrID string, asJSON bool) error {
 	a, cleanup, err := e.newApp(true, false)
 	if err != nil {
@@ -101,7 +101,7 @@ func (e *cliEnv) showStatus(ctx context.Context, nameOrID string, asJSON bool) e
 	if st.SSHReady {
 		fmt.Fprintf(e.stdout, "SSH:      ssh %s (the token renews on each connection)\n", st.Host)
 	} else {
-		fmt.Fprintf(e.stdout, "SSH:      no entry on this machine yet; `box %s` writes it\n", st.Sandbox.Name)
+		fmt.Fprintf(e.stdout, "SSH:      no entry on this machine yet; `rbox %s` writes it\n", st.Sandbox.Name)
 	}
 	if !st.Sandbox.TimeoutAt.IsZero() {
 		local := st.Sandbox.TimeoutAt.Local()
@@ -120,11 +120,11 @@ func (e *cliEnv) showStatus(ctx context.Context, nameOrID string, asJSON bool) e
 		)
 	}
 	if st.Sandbox.State.IsRunning() {
-		fmt.Fprintf(e.stdout, "Extend:   box extend %s --by 2h\n", st.Sandbox.Name)
+		fmt.Fprintf(e.stdout, "Extend:   rbox extend %s --by 2h\n", st.Sandbox.Name)
 	} else if st.SSHReady {
 		fmt.Fprintf(e.stdout, "Wake:     connect to it; ssh and Rex wake a paused sandbox\n")
 	} else {
-		fmt.Fprintf(e.stdout, "Wake:     box %s\n", st.Sandbox.Name)
+		fmt.Fprintf(e.stdout, "Wake:     rbox %s\n", st.Sandbox.Name)
 	}
 	return nil
 }
@@ -138,7 +138,7 @@ func (e *cliEnv) cmdExtend(ctx context.Context, args []string) error {
 		return err
 	}
 	if len(pos) < 1 {
-		return fmt.Errorf("usage: box extend <NAME|ID> [--by 2h]")
+		return fmt.Errorf("usage: rbox extend <NAME|ID> [--by 2h]")
 	}
 
 	a, cleanup, err := e.newApp(true, false)
@@ -170,7 +170,7 @@ func (e *cliEnv) cmdPause(ctx context.Context, args []string) error {
 		return err
 	}
 	if len(pos) < 1 {
-		return fmt.Errorf("usage: box pause <NAME|ID>")
+		return fmt.Errorf("usage: rbox pause <NAME|ID>")
 	}
 	a, cleanup, err := e.newApp(true, false)
 	if err != nil {
@@ -193,7 +193,7 @@ func (e *cliEnv) cmdResume(ctx context.Context, args []string) error {
 		return err
 	}
 	if len(pos) < 1 {
-		return fmt.Errorf("usage: box resume <NAME|ID>")
+		return fmt.Errorf("usage: rbox resume <NAME|ID>")
 	}
 
 	a, cleanup, err := e.newApp(true, !*noRegister)
@@ -223,7 +223,7 @@ func (e *cliEnv) cmdPreview(ctx context.Context, cmdName string, args []string) 
 		return err
 	}
 	if len(pos) < 2 {
-		return fmt.Errorf("usage: box %s <NAME|ID> <PORT>", cmdName)
+		return fmt.Errorf("usage: rbox %s <NAME|ID> <PORT>", cmdName)
 	}
 	port, err := strconv.Atoi(pos[1])
 	if err != nil {
@@ -257,7 +257,7 @@ func (e *cliEnv) cmdRemove(ctx context.Context, args []string) error {
 		return err
 	}
 	if len(pos) < 1 {
-		return fmt.Errorf("usage: box rm <NAME|ID>")
+		return fmt.Errorf("usage: rbox rm <NAME|ID>")
 	}
 	confirmed := *yes || *yesShort
 	// At a terminal, rm asks. Elsewhere, no answer can come, so without --yes it
@@ -291,7 +291,7 @@ func (e *cliEnv) cmdRemove(ctx context.Context, args []string) error {
 		if !ask {
 			return exitError{
 				code: 2,
-				msg:  fmt.Sprintf("Pass --yes to confirm: box rm --yes %s", pos[0]),
+				msg:  fmt.Sprintf("Pass --yes to confirm: rbox rm --yes %s", pos[0]),
 			}
 		}
 		if !e.confirm("Delete "+pos[0]+"?", false) {

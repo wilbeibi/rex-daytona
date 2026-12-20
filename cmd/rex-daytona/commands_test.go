@@ -192,7 +192,7 @@ func TestUpAnnouncesEachStepOnStderr(t *testing.T) {
 		}
 		steps = append(steps, step)
 	}
-	want := []string{"creating sandbox dev1", "starting rex server", "writing ssh entry box-dev1", "ready"}
+	want := []string{"creating sandbox dev1", "starting rex server", "writing ssh entry dev1.rbox", "ready"}
 	if strings.Join(steps, "|") != strings.Join(want, "|") {
 		t.Errorf("steps = %q, want %q", steps, want)
 	}
@@ -211,7 +211,7 @@ func TestHelpForACommandIsNotAnError(t *testing.T) {
 			t.Errorf("%v: err = %v, want nil", args, err)
 		}
 		out := c.stdout.String()
-		if !strings.HasPrefix(out, "Usage: box "+args[0]) {
+		if !strings.HasPrefix(out, "Usage: rbox "+args[0]) {
 			t.Errorf("%v: stdout does not start with the usage line:\n%s", args, out)
 		}
 		if c.stderr.Len() != 0 {
@@ -283,7 +283,7 @@ func TestSSHRefreshCallsDaytonaOnlyForAStaleToken(t *testing.T) {
 		if err == nil {
 			t.Fatal("ssh-refresh succeeded without a token")
 		}
-		for _, want := range []string{"sandbox was deleted", "box dev1"} {
+		for _, want := range []string{"sandbox was deleted", "rbox dev1"} {
 			if !strings.Contains(err.Error(), want) {
 				t.Errorf("error %q does not contain %q", err, want)
 			}

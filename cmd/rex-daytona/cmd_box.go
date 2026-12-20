@@ -13,7 +13,7 @@ import (
 	"github.com/wilbeibi/rex-daytona/internal/sshcfg"
 )
 
-// reservedNames are words `box <word>` reads as a command, now or in a later
+// reservedNames are words `rbox <word>` reads as a command, now or in a later
 // release, so `new` and `fork` refuse them as box names.
 var reservedNames = map[string]bool{
 	"new": true, "ls": true, "list": true, "share": true, "pause": true, "fork": true,
@@ -27,13 +27,14 @@ var reservedNames = map[string]bool{
 
 func checkBoxName(name string) error {
 	if reservedNames[strings.ToLower(name)] {
-		return fmt.Errorf("%q is a box command, so `box %s` could not reach the box; choose another name", name, name)
+		return fmt.Errorf("%q is a box command, so `rbox %s` could not reach the box; choose another name", name, name)
 	}
-	// box-foo would get the same host as foo, so the two boxes would share an ssh entry.
-	for _, p := range []string{sshcfg.AliasPrefix, sshcfg.LegacyAliasPrefix} {
-		if strings.HasPrefix(name, p) {
-			return fmt.Errorf("%q starts with %q, which every box host gets; name it %q", name, p, strings.TrimPrefix(name, p))
-		}
+	// foo.rbox would get the same host as foo, so the two boxes would share an ssh entry.
+	if n, ok := strings.CutSuffix(name, sshcfg.AliasSuffix); ok {
+		return fmt.Errorf("%q ends in %q, which every box host gets; name it %q", name, sshcfg.AliasSuffix, n)
+	}
+	if n, ok := strings.CutPrefix(name, sshcfg.LegacyAliasPrefix); ok {
+		return fmt.Errorf("%q starts with %q, the host prefix of earlier releases; name it %q", name, sshcfg.LegacyAliasPrefix, n)
 	}
 	return nil
 }
@@ -53,7 +54,7 @@ func defaultExecSSH(args []string) error {
 }
 
 // sshArgs builds the ssh arguments for a host and an optional remote command. The
-// "--" keeps ssh from reading the command's own flags, as in `box work ls -la`.
+// "--" keeps ssh from reading the command's own flags, as in `rbox work ls -la`.
 func sshArgs(host string, command []string) []string {
 	return append([]string{"--", host}, command...)
 }
@@ -112,11 +113,11 @@ func (e *cliEnv) enterOrPrint(res app.UpResult, asJSON bool) error {
 		return e.execSSH(sshArgs(res.Host, nil))
 	}
 	e.printProvisioned(res)
-	fmt.Fprintf(e.stdout, "Connect: box %s\n", res.Sandbox.Name)
+	fmt.Fprintf(e.stdout, "Connect: rbox %s\n", res.Sandbox.Name)
 	return nil
 }
 
-// cmdConnect is `box <name> [command...]` and `box ssh <name> [command...]`: it
+// cmdConnect is `rbox <name> [command...]` and `rbox ssh <name> [command...]`: it
 // wakes the box if needed and replaces this process with ssh.
 func (e *cliEnv) cmdConnect(ctx context.Context, name string, command []string) error {
 	if strings.HasPrefix(name, "-") {
@@ -151,18 +152,18 @@ func (e *cliEnv) prepareConnect(ctx context.Context, name string) (string, error
 
 func (e *cliEnv) cmdSSH(ctx context.Context, args []string) error {
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" {
-		fmt.Fprintln(e.stdout, "Usage: box ssh <NAME> [COMMAND...]")
+		fmt.Fprintln(e.stdout, "Usage: rbox ssh <NAME> [COMMAND...]")
 		fmt.Fprintln(e.stdout, "\nGo to a box, waking it if paused; with a command, run it there and exit with its status.")
 		if len(args) == 0 {
-			return fmt.Errorf("usage: box ssh <NAME> [COMMAND...]")
+			return fmt.Errorf("usage: rbox ssh <NAME> [COMMAND...]")
 		}
 		return nil
 	}
 	return e.cmdConnect(ctx, args[0], args[1:])
 }
 
-// cmdBare is `box` with no arguments: go to the only box, pick one of several, or
-// offer to create the first. Without a terminal it lists boxes like `box ls`.
+// cmdBare is `rbox` with no arguments: go to the only box, pick one of several, or
+// offer to create the first. Without a terminal it lists boxes like `rbox ls`.
 func (e *cliEnv) cmdBare(ctx context.Context) error {
 	if !e.interactive() {
 		return e.cmdList(ctx, nil)
@@ -182,7 +183,7 @@ func (e *cliEnv) cmdBare(ctx context.Context) error {
 	switch len(items) {
 	case 0:
 		if !e.confirm("No boxes yet. Create one?", true) {
-			fmt.Fprintln(e.stderr, "Create one later with: box new")
+			fmt.Fprintln(e.stderr, "Create one later with: rbox new")
 			return nil
 		}
 		return e.cmdNew(ctx, nil)

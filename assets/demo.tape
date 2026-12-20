@@ -27,7 +27,7 @@ Sleep 300ms
 Show
 
 Sleep 400ms
-Type "box new work" Enter
+Type "rbox new work" Enter
 Sleep 4.4s
 
 Type "uname -s" Enter
@@ -36,14 +36,14 @@ Sleep 900ms
 Type "exit" Enter
 Sleep 500ms
 
-Type "box pause work" Enter
+Type "rbox pause work" Enter
 Sleep 1.0s
 
-Type "box ls" Enter
+Type "rbox ls" Enter
 Sleep 1.4s
 
-Type "# Next week: click box-work in Rex, or just:" Enter
+Type "# Next week: click work.rbox in Rex, or just:" Enter
 Sleep 450ms
 
-Type "box work" Enter
+Type "rbox work" Enter
 Sleep 3.0s

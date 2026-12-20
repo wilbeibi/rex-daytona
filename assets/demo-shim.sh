@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Staged demo shim for assets/demo.tape.
-# Replays box's Daytona glyph chase loader and its measured output formats
+# Replays rbox's Daytona glyph chase loader and its measured output formats
 # without making Daytona API calls. The "remote" shell is a local bash with a
 # Daytona-style prompt; real boxes print the same lines.
 
@@ -99,7 +99,7 @@ out.flush()
 PY
 }
 
-# _remote_shell NAME stands in for the ssh session that box opens: a login shell,
+# _remote_shell NAME stands in for the ssh session that rbox opens: a login shell,
 # so `exit` prints what a real session prints.
 _remote_shell() {
   local home
@@ -108,20 +108,20 @@ _remote_shell() {
     "PS1='\[\e[38;5;111m\]daytona:$1\[\e[0m\] ~ \$ '" \
     'uname() { echo Linux; }' > "$home/.bash_profile"
   HOME="$home" bash --login -i
-  printf 'Connection to box-%s closed.\n' "$1" >&2
+  printf 'Connection to %s.rbox closed.\n' "$1" >&2
 }
 
-box() {
+rbox() {
   case "${1:-}" in
     new)
       local name="${2:-work}"
       _daytona_chase 3.4 \
         "0|creating sandbox $name" \
         "0.85|starting rex server" \
-        "1.55|writing ssh entry box-$name" \
-        "2.15|registering rex host box-$name" \
+        "1.55|writing ssh entry $name.rbox" \
+        "2.15|registering rex host $name.rbox" \
         "2.75|checking rex over ssh"
-      printf '%s is ready (Rex host box-%s)\n' "$name" "$name" >&2
+      printf '%s is ready (Rex host %s.rbox)\n' "$name" "$name" >&2
       _remote_shell "$name"
       ;;
     pause)
@@ -130,15 +130,15 @@ box() {
       ;;
     ls)
       sleep 0.10
-      printf 'NAME  STATE   LEFT  SIZE                        REGION         REX HOST  ID\n'
-      printf 'work  paused  -     0.5-16 cores, 1-32 GiB RAM  us-east-iad-2  box-work  sbx_T3G4...\n'
+      printf 'NAME  STATE   LEFT  SIZE                        REGION         REX HOST   ID\n'
+      printf 'work  paused  -     0.5-16 cores, 1-32 GiB RAM  us-east-iad-2  work.rbox  sbx_T3G4...\n'
       ;;
     *)
       local name="$1"
       _daytona_chase 1.7 \
         "0|finding $name" \
         "0.3|waking sandbox $name (paused)" \
-        "1.2|writing ssh entry box-$name"
+        "1.2|writing ssh entry $name.rbox"
       _remote_shell "$name"
       ;;
   esac

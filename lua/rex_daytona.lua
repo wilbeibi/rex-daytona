@@ -46,7 +46,7 @@ function M.setup(opts)
   rex.action{
     name = "daytona_sandboxes",
     title = "Boxes…",
-    keywords = "box daytona sandbox cloud computer vm fork pause extend share",
+    keywords = "rbox box daytona sandbox cloud computer vm fork pause extend share",
     run = function()
       local raw = run_cli(bin, { "ls", "--json" }, 15)
       local list = rex.json.decode(raw) or {}
@@ -91,7 +91,7 @@ function M.setup(opts)
       end
 
       local sb = by_key[choice] or {}
-      local host = sb.rex_host or ("box-" .. choice)
+      local host = sb.rex_host or (choice .. ".rbox")
 
       local action = rex.ui.pick{
         title = choice,
