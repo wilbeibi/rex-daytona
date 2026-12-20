@@ -49,11 +49,11 @@ Run `rex-daytona <command> --help` for flags.
 
 ## Defaults & cost
 
-About **$0.08/hr** running (1 vCPU, 2 GiB RAM) and **$0.40/mo** paused (2 GiB RAM + 8 GiB files) at 2026-12-19 [list prices](https://daytona.com/pricing).
+A running box costs from about **$0.07/hr**. Daytona bills the guaranteed 0.5 core (1 vCPU) and 1 GiB RAM as a minimum, plus what the box uses above that. A default box can use up to 16 cores and 32 GiB, about $2.13/hr at full load; `rex-daytona status NAME` shows the limits of yours. A paused box costs about **$0.40/mo** (2 GiB RAM + 8 GiB files). Figures use on-demand [list prices](https://daytona.com/pricing) at 2026-12-19.
 
 | Setting | Default | Note |
 |---|---|---|
-| Size | 1 vCPU, 2 GiB (`--cpu`, `--memory`) | For a bigger box: `rex-daytona up big --cpu 4 --memory 8`. The running rate scales with both. |
+| Size | 0.5-16 cores, 1-32 GiB RAM | Guaranteed minimum and limit. `--cpu` and `--memory` raise the minimum (1 core is 2 vCPUs). `--cpu-max 2 --memory-max 4` caps a box at about $0.27/hr. |
 | Region | `earth` | Cheapest ([1.0x](https://daytona.com/docs/regions)); pass `--region us` (1.15x) to stay in the US. |
 | Lifetime | `24h` (`--timeout`) | Pauses 24h after the last wake; the next connection wakes it. |
 | Idle | Off (`--idle`) | Leaves background agents running (opt in with `--idle 15m`). |
