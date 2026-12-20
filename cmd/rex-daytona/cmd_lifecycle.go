@@ -56,20 +56,7 @@ func (e *cliEnv) cmdList(ctx context.Context, args []string) error {
 	return tw.Flush()
 }
 
-func (e *cliEnv) cmdStatus(ctx context.Context, args []string) error {
-	fs := e.newFlagSet("status", "<NAME|ID>")
-	asJSON := fs.Bool("json", false, "Output JSON")
-	pos, err := e.parse(fs, args)
-	if err != nil {
-		return err
-	}
-	if len(pos) < 1 {
-		return fmt.Errorf("usage: rbox ls <NAME|ID>")
-	}
-	return e.showStatus(ctx, pos[0], *asJSON)
-}
-
-// showStatus prints one box without waking it: `rbox ls <name>` and the legacy `status`.
+// showStatus prints one box without waking it: `rbox ls <name>`.
 func (e *cliEnv) showStatus(ctx context.Context, nameOrID string, asJSON bool) error {
 	a, cleanup, err := e.newApp(true, false)
 	if err != nil {
@@ -184,37 +171,8 @@ func (e *cliEnv) cmdPause(ctx context.Context, args []string) error {
 	return nil
 }
 
-func (e *cliEnv) cmdResume(ctx context.Context, args []string) error {
-	fs := e.newFlagSet("resume", "<NAME|ID>")
-	noRegister := fs.Bool("no-register", false, "Skip registering host in local Rex")
-	asJSON := fs.Bool("json", false, "Output JSON")
-	pos, err := e.parse(fs, args)
-	if err != nil {
-		return err
-	}
-	if len(pos) < 1 {
-		return fmt.Errorf("usage: rbox resume <NAME|ID>")
-	}
-
-	a, cleanup, err := e.newApp(true, !*noRegister)
-	if err != nil {
-		return err
-	}
-	defer cleanup()
-
-	res, err := a.Resume(ctx, pos[0], *noRegister)
-	if err != nil {
-		return err
-	}
-	if *asJSON {
-		return e.writeJSON(res)
-	}
-	fmt.Fprintf(e.stdout, "Resumed %s -> %s (%s)\n", res.Sandbox.Name, res.Host, res.Endpoint)
-	return nil
-}
-
-func (e *cliEnv) cmdPreview(ctx context.Context, cmdName string, args []string) error {
-	fs := e.newFlagSet(cmdName, "<NAME|ID> <PORT>")
+func (e *cliEnv) cmdShare(ctx context.Context, args []string) error {
+	fs := e.newFlagSet("share", "<NAME|ID> <PORT>")
 	ttl := fs.Duration("ttl", time.Hour, "Signed preview URL TTL")
 	public := fs.Bool("public", false, "Expose port publicly without a token")
 	asJSON := fs.Bool("json", false, "Output JSON")
@@ -223,7 +181,7 @@ func (e *cliEnv) cmdPreview(ctx context.Context, cmdName string, args []string) 
 		return err
 	}
 	if len(pos) < 2 {
-		return fmt.Errorf("usage: rbox %s <NAME|ID> <PORT>", cmdName)
+		return fmt.Errorf("usage: rbox share <NAME|ID> <PORT>")
 	}
 	port, err := strconv.Atoi(pos[1])
 	if err != nil {

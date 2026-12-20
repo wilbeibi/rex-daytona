@@ -97,6 +97,17 @@ func TestBoxNameHandsTheRestToSSHUntouched(t *testing.T) {
 	}
 }
 
+// A command word, such as the removed `up`, is never a box name: it must not reach
+// Daytona, nor suggest `rbox new up`, which new refuses.
+func TestCommandWordsAreNeverBoxNames(t *testing.T) {
+	c := newTestCLI(t)
+	withWorkBox(c)
+	err := c.env.run(context.Background(), []string{"up", "work"})
+	if err == nil || strings.Contains(err.Error(), "rbox new") || c.appsBuilt != 0 || len(c.ssh) != 0 {
+		t.Errorf("err = %v, Daytona clients built = %d, ssh = %v; want an unknown-command error and nothing else", err, c.appsBuilt, c.ssh)
+	}
+}
+
 // Only a person at a terminal is dropped into the new box; scripts and the Rex
 // picker (`--json`) get the result printed instead.
 func TestNewOpensAShellOnlyAtATerminal(t *testing.T) {
@@ -128,7 +139,7 @@ func TestNewAndForkRefuseNamesThatCollide(t *testing.T) {
 	for _, args := range [][]string{
 		{"new", "ls"}, {"new", "Share"}, {"fork", "work", "rm"},
 		// work.rbox would share the host, and so the ssh entry, of a box named work.
-		{"new", "work.rbox"}, {"fork", "work", "daytona-x"},
+		{"new", "work.rbox"}, {"fork", "work", "copy.rbox"},
 	} {
 		c := newTestCLI(t)
 		withWorkBox(c)

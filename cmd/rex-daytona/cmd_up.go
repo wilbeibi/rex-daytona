@@ -15,25 +15,7 @@ import (
 	"github.com/wilbeibi/rex-daytona/internal/sshcfg"
 )
 
-func (e *cliEnv) cmdInitSSH() error {
-	a, cleanup, err := e.newApp(false, false)
-	if err != nil {
-		return err
-	}
-	defer cleanup()
-	changed, err := a.InitSSH()
-	if err != nil {
-		return err
-	}
-	if changed {
-		fmt.Fprintf(e.stdout, "Added %q to %s\n", sshcfg.IncludeLine, a.SSHConfigPath)
-	} else {
-		fmt.Fprintf(e.stdout, "%s already includes %s\n", a.SSHConfigPath, sshcfg.ManagedDirName)
-	}
-	return nil
-}
-
-// upFlags are the flags shared by `new` and the legacy `up`.
+// upFlags are the flags of `new`.
 type upFlags struct {
 	image, snapshot, region, channel   *string
 	cpu, memory, disk, cpuMax, memMax  *float64
@@ -65,7 +47,7 @@ func addUpFlags(fs *flag.FlagSet) *upFlags {
 	return f
 }
 
-func (f *upFlags) options(name string, createOnly bool) app.UpOptions {
+func (f *upFlags) options(name string) app.UpOptions {
 	return app.UpOptions{
 		Name:       name,
 		Image:      *f.image,
@@ -83,7 +65,6 @@ func (f *upFlags) options(name string, createOnly bool) app.UpOptions {
 		NoTemplate: *f.noTemplate,
 		NoRegister: *f.noRegister,
 		SkipVerify: *f.skipVerify,
-		CreateOnly: createOnly,
 	}
 }
 
@@ -103,39 +84,8 @@ func (e *cliEnv) ensureInclude(a *app.App) error {
 	return nil
 }
 
-// cmdUp is the legacy create-or-connect command. It never runs ssh.
-func (e *cliEnv) cmdUp(ctx context.Context, cmdName string, args []string) error {
-	fs := e.newFlagSet(cmdName, "[NAME]")
-	f := addUpFlags(fs)
-	pos, err := e.parse(fs, args)
-	if err != nil {
-		return err
-	}
-	name := ""
-	if len(pos) > 0 {
-		name = pos[0]
-	}
-	res, err := e.provision(ctx, f, name, false)
-	if err != nil {
-		return err
-	}
-	if *f.asJSON {
-		return e.writeJSON(res)
-	}
-	e.printProvisioned(res)
-	if rex := rexctl.ShellCommand(); rex != "" {
-		// Rex knows the short name only when this run registered or found the host.
-		server := res.Host
-		if res.HostStatus == "" || res.HostStatus == rexctl.HostConflict {
-			server = res.Endpoint
-		}
-		fmt.Fprintf(e.stdout, "Try: %s -S %s new\n", rex, server)
-	}
-	return nil
-}
-
 // provision runs app.Up behind the spinner.
-func (e *cliEnv) provision(ctx context.Context, f *upFlags, name string, createOnly bool) (app.UpResult, error) {
+func (e *cliEnv) provision(ctx context.Context, f *upFlags, name string) (app.UpResult, error) {
 	a, cleanup, err := e.newApp(true, !*f.noRegister)
 	if err != nil {
 		return app.UpResult{}, err
@@ -150,7 +100,7 @@ func (e *cliEnv) provision(ctx context.Context, f *upFlags, name string, createO
 	defer stopProgress()
 	a.Progress = progress
 
-	res, err := a.Up(ctx, f.options(name, createOnly))
+	res, err := a.Up(ctx, f.options(name))
 	if err != nil {
 		return app.UpResult{}, err
 	}
@@ -174,7 +124,7 @@ func (e *cliEnv) printProvisioned(res app.UpResult) {
 }
 
 // cmdSSHRefresh is what ssh runs before each connection to a sandbox; the entry that
-// `up` writes names it. With a usable token it reads one file and exits, so it must
+// `rbox new` writes names it. With a usable token it reads one file and exits, so it must
 // not build a Daytona client first. It prints nothing unless it fails.
 func (e *cliEnv) cmdSSHRefresh(ctx context.Context, args []string) error {
 	if len(args) != 2 {
@@ -202,8 +152,10 @@ func (e *cliEnv) cmdSSHRefresh(ctx context.Context, args []string) error {
 	return nil
 }
 
-func (e *cliEnv) cmdOpen(ctx context.Context, cmdName string, args []string) error {
-	fs := e.newFlagSet(cmdName, "<NAME|ID>")
+// cmdWake wakes a box and rewrites its ssh entry and Rex host without opening a
+// shell, for scripts and the Rex picker.
+func (e *cliEnv) cmdWake(ctx context.Context, args []string) error {
+	fs := e.newFlagSet("wake", "<NAME|ID>")
 	noRegister := fs.Bool("no-register", false, "Skip registering host in local Rex")
 	skipVerify := fs.Bool("skip-verify", false, "Skip verifying Rex server reachability")
 	asJSON := fs.Bool("json", false, "Output JSON")
@@ -212,7 +164,7 @@ func (e *cliEnv) cmdOpen(ctx context.Context, cmdName string, args []string) err
 		return err
 	}
 	if len(pos) < 1 {
-		return fmt.Errorf("usage: rbox %s <NAME|ID>", cmdName)
+		return fmt.Errorf("usage: rbox wake <NAME|ID>")
 	}
 
 	a, cleanup, err := e.newApp(true, !*noRegister)

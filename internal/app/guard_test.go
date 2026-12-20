@@ -22,7 +22,6 @@ func TestCommandsRefuseSandboxesTheyDidNotCreate(t *testing.T) {
 		name string
 		run  func(a *App) error
 	}{
-		{"up", func(a *App) error { _, err := a.Up(ctx, UpOptions{Name: "theirs"}); return err }},
 		{"open", func(a *App) error { _, err := a.Open(ctx, OpenOptions{NameOrID: "theirs"}); return err }},
 		{"fork", func(a *App) error {
 			_, err := a.Fork(ctx, ForkOptions{Source: "theirs", NewName: "mine", CopyMemory: true})
@@ -181,7 +180,7 @@ func TestListReportsWhichSandboxesThisMachineCanReach(t *testing.T) {
 		t.Fatalf("Up: %v", err)
 	}
 	fp.sandboxes["sbx_elsewhere"] = daytona.SandboxSummary{
-		ID: "sbx_elsewhere", Name: "elsewhere", State: daytona.StatePaused, Labels: managedLabels("daytona-elsewhere"),
+		ID: "sbx_elsewhere", Name: "elsewhere", State: daytona.StatePaused, Labels: managedLabels("elsewhere.rbox"),
 	}
 
 	items, err := a.List(ctx, false)

@@ -33,9 +33,6 @@ func checkBoxName(name string) error {
 	if n, ok := strings.CutSuffix(name, sshcfg.AliasSuffix); ok {
 		return fmt.Errorf("%q ends in %q, which every box host gets; name it %q", name, sshcfg.AliasSuffix, n)
 	}
-	if n, ok := strings.CutPrefix(name, sshcfg.LegacyAliasPrefix); ok {
-		return fmt.Errorf("%q starts with %q, the host prefix of earlier releases; name it %q", name, sshcfg.LegacyAliasPrefix, n)
-	}
 	return nil
 }
 
@@ -95,7 +92,7 @@ func (e *cliEnv) cmdNew(ctx context.Context, args []string) error {
 			return err
 		}
 	}
-	res, err := e.provision(ctx, f, name, true)
+	res, err := e.provision(ctx, f, name)
 	if err != nil {
 		return err
 	}
@@ -123,6 +120,11 @@ func (e *cliEnv) cmdConnect(ctx context.Context, name string, command []string) 
 	if strings.HasPrefix(name, "-") {
 		e.usage()
 		return fmt.Errorf("unknown flag %q", name)
+	}
+	if reservedNames[strings.ToLower(name)] {
+		// No box can have this name, so it is a mistyped or removed command.
+		e.usage()
+		return fmt.Errorf("unknown command %q", name)
 	}
 	host, err := e.prepareConnect(ctx, name)
 	if err != nil {

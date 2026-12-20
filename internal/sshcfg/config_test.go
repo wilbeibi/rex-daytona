@@ -17,8 +17,8 @@ func TestAliasForAndManagedChecks(t *testing.T) {
 	}{
 		{in: "dev1", want: "dev1.rbox"},
 		{in: "dev1.rbox", want: "dev1.rbox"},
-		// Releases before `box` named hosts daytona-<name>; such a sandbox keeps its alias.
-		{in: "daytona-dev1", want: "daytona-dev1"},
+		// daytona-<name> was the v0.1.0 host shape; it is an ordinary name now.
+		{in: "daytona-dev1", want: "daytona-dev1.rbox"},
 		{in: "feat.auth_2", want: "feat.auth_2.rbox"},
 		{in: strings.Repeat("a", 58), want: strings.Repeat("a", 58) + ".rbox"}, // 63 chars
 		{in: strings.Repeat("a", 59), wantErr: true},                           // 64 chars

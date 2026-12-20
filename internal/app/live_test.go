@@ -49,7 +49,7 @@ func runRexWithHome(ctx context.Context, rexBin, tmpHome string, args ...string)
 }
 
 // runSSH runs plain OpenSSH against the temporary ssh config, the way a user would
-// type `ssh daytona-NAME`. Nothing from rex-daytona runs first, except what the ssh
+// type `ssh NAME.rbox`. Nothing from rex-daytona runs first, except what the ssh
 // entry itself makes ssh run.
 func runSSH(ctx context.Context, tmpHome, alias string, remote ...string) (string, error) {
 	args := append([]string{"-F", filepath.Join(tmpHome, ".ssh", "config"), "-o", "BatchMode=yes", alias}, remote...)
@@ -149,7 +149,7 @@ func TestLiveEndToEnd(t *testing.T) {
 			created.IdleTimeoutAt, created.OnIdleTimeout, created.WakeOnRequest, created.TimeoutAt)
 	}
 
-	// 2. Verify stock `rex -S ssh://daytona-<name> server status --json`.
+	// 2. Verify stock `rex -S ssh://<name>.rbox server status --json`.
 	t.Logf("2. Verifying stock rex -S %s server status --json...", upRes.Endpoint)
 	out, err := runRexWithHome(ctx, rexBin, tmpHome, "-S", upRes.Endpoint, "server", "status", "--json")
 	if err != nil {

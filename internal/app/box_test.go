@@ -17,7 +17,7 @@ func TestNewRefusesANameInUse(t *testing.T) {
 	fp.sandboxes["sbx_work"] = daytona.SandboxSummary{ID: "sbx_work", Name: "work", State: daytona.StateStarted, Labels: managedLabels("work.rbox")}
 	a := &App{Provider: fp, SSH: &sshcfg.Store{Dir: t.TempDir()}}
 
-	_, err := a.Up(context.Background(), UpOptions{Name: "work", CreateOnly: true})
+	_, err := a.Up(context.Background(), UpOptions{Name: "work"})
 	if err == nil || !strings.Contains(err.Error(), "already exists") {
 		t.Fatalf("err = %v, want a name-in-use error", err)
 	}
@@ -31,7 +31,7 @@ func TestConnectWakesOnlyWhatNeedsIt(t *testing.T) {
 	for _, tc := range []struct {
 		name      string
 		state     daytona.SandboxState
-		label     string // rex-host label; a legacy box keeps its daytona- alias
+		label     string // rex-host label
 		installed bool
 		wantHost  string
 		wantWoke  bool
@@ -40,7 +40,6 @@ func TestConnectWakesOnlyWhatNeedsIt(t *testing.T) {
 		{name: "running with entry", state: daytona.StateStarted, label: "work.rbox", installed: true, wantHost: "work.rbox"},
 		{name: "paused with entry", state: daytona.StatePaused, label: "work.rbox", installed: true, wantHost: "work.rbox", wantWoke: true},
 		{name: "running without entry", state: daytona.StateStarted, label: "work.rbox", wantHost: "work.rbox"},
-		{name: "legacy alias", state: daytona.StatePaused, label: "daytona-work", installed: true, wantHost: "daytona-work", wantWoke: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fp := newFakeProvider()

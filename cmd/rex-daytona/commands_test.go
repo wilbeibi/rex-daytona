@@ -14,7 +14,7 @@ import (
 	"github.com/wilbeibi/rex-daytona/internal/sshcfg"
 )
 
-// createOnlyProvider is a Daytona project with no sandboxes that records what `up`
+// createOnlyProvider is a Daytona project with no sandboxes that records what `new`
 // asks it to create. Any other Provider method panics on the nil embedded interface.
 type createOnlyProvider struct {
 	daytona.Provider
@@ -89,13 +89,13 @@ func newTestCLI(t *testing.T) *testCLI {
 // Daytona's idle limit counts client traffic, not work inside the sandbox, so a
 // default limit pauses an agent left running alone (seen live, 2026-12-19). The
 // default is therefore no idle limit; the lifetime limit still bounds the cost.
-func TestUpSetsAnIdleLimitOnlyWhenAsked(t *testing.T) {
+func TestNewSetsAnIdleLimitOnlyWhenAsked(t *testing.T) {
 	for _, tc := range []struct {
 		args     []string
 		wantIdle time.Duration
 	}{
-		{args: []string{"up", "dev1", "--no-register"}, wantIdle: 0},
-		{args: []string{"up", "dev1", "--no-register", "--idle", "30m"}, wantIdle: 30 * time.Minute},
+		{args: []string{"new", "dev1", "--no-register"}, wantIdle: 0},
+		{args: []string{"new", "dev1", "--no-register", "--idle", "30m"}, wantIdle: 30 * time.Minute},
 	} {
 		c := newTestCLI(t)
 		if err := c.env.run(context.Background(), tc.args); err != nil {
@@ -113,15 +113,15 @@ func TestUpSetsAnIdleLimitOnlyWhenAsked(t *testing.T) {
 }
 
 // Daytona bills by the region a create requests: earth is 1.0x and a named site
-// 2.0x (daytona.com/docs/regions, billing). `up` therefore asks for earth unless
+// 2.0x (daytona.com/docs/regions, billing). `new` therefore asks for earth unless
 // told otherwise, rather than inheriting whatever default the project might pin.
-func TestUpRequestsTheCheapestRegionUnlessToldOtherwise(t *testing.T) {
+func TestNewRequestsTheCheapestRegionUnlessToldOtherwise(t *testing.T) {
 	for _, tc := range []struct {
 		args       []string
 		wantRegion string
 	}{
-		{args: []string{"up", "dev1", "--no-register"}, wantRegion: "earth"},
-		{args: []string{"up", "dev1", "--no-register", "--region", "us-east-ash-1"}, wantRegion: "us-east-ash-1"},
+		{args: []string{"new", "dev1", "--no-register"}, wantRegion: "earth"},
+		{args: []string{"new", "dev1", "--no-register", "--region", "us-east-ash-1"}, wantRegion: "us-east-ash-1"},
 	} {
 		c := newTestCLI(t)
 		if err := c.env.run(context.Background(), tc.args); err != nil {
@@ -138,15 +138,15 @@ func TestUpRequestsTheCheapestRegionUnlessToldOtherwise(t *testing.T) {
 
 // Daytona bills the CPU and memory a sandbox uses above its guarantee, up to its
 // limit (daytona.com/docs/billing). `--cpu-max` and `--memory-max` set that limit;
-// without them `up` sends none and the sandbox keeps Daytona's default.
-func TestUpCapsCPUAndMemoryOnlyWhenAsked(t *testing.T) {
+// without them `new` sends none and the sandbox keeps Daytona's default.
+func TestNewCapsCPUAndMemoryOnlyWhenAsked(t *testing.T) {
 	for _, tc := range []struct {
 		args             []string
 		wantCPU, wantMem float64
 	}{
-		{args: []string{"up", "dev1", "--no-register"}},
-		{args: []string{"up", "dev1", "--no-register", "--cpu-max", "2", "--memory-max", "4"}, wantCPU: 2, wantMem: 4},
-		{args: []string{"up", "dev1", "--no-register", "--cpu", "2", "--cpu-max", "2"}, wantCPU: 2},
+		{args: []string{"new", "dev1", "--no-register"}},
+		{args: []string{"new", "dev1", "--no-register", "--cpu-max", "2", "--memory-max", "4"}, wantCPU: 2, wantMem: 4},
+		{args: []string{"new", "dev1", "--no-register", "--cpu", "2", "--cpu-max", "2"}, wantCPU: 2},
 	} {
 		c := newTestCLI(t)
 		if err := c.env.run(context.Background(), tc.args); err != nil {
@@ -162,10 +162,10 @@ func TestUpCapsCPUAndMemoryOnlyWhenAsked(t *testing.T) {
 
 	// A cap Daytona could not apply as asked is refused before anything is created.
 	for _, args := range [][]string{
-		{"up", "dev1", "--no-register", "--cpu", "4", "--cpu-max", "2"},
-		{"up", "dev1", "--no-register", "--memory", "8", "--memory-max", "4"},
-		{"up", "dev1", "--no-register", "--snapshot", "snap1", "--cpu-max", "2"},
-		{"up", "dev1", "--no-register", "--memory-max", "-1"},
+		{"new", "dev1", "--no-register", "--cpu", "4", "--cpu-max", "2"},
+		{"new", "dev1", "--no-register", "--memory", "8", "--memory-max", "4"},
+		{"new", "dev1", "--no-register", "--snapshot", "snap1", "--cpu-max", "2"},
+		{"new", "dev1", "--no-register", "--memory-max", "-1"},
 	} {
 		c := newTestCLI(t)
 		if err := c.env.run(context.Background(), args); err == nil {
@@ -177,12 +177,12 @@ func TestUpCapsCPUAndMemoryOnlyWhenAsked(t *testing.T) {
 	}
 }
 
-// `up` can take most of a minute. Each slow step must be announced on stderr as it
+// `new` can take most of a minute. Each slow step must be announced on stderr as it
 // starts, and stdout must stay the result alone so `--json` output still parses.
-func TestUpAnnouncesEachStepOnStderr(t *testing.T) {
+func TestNewAnnouncesEachStepOnStderr(t *testing.T) {
 	c := newTestCLI(t)
-	if err := c.env.run(context.Background(), []string{"up", "dev1", "--no-register"}); err != nil {
-		t.Fatalf("up: %v", err)
+	if err := c.env.run(context.Background(), []string{"new", "dev1", "--no-register"}); err != nil {
+		t.Fatalf("new: %v", err)
 	}
 	var steps []string
 	for _, line := range strings.Split(strings.TrimSpace(c.stderr.String()), "\n") {
@@ -203,7 +203,7 @@ func TestUpAnnouncesEachStepOnStderr(t *testing.T) {
 
 func TestHelpForACommandIsNotAnError(t *testing.T) {
 	for _, args := range [][]string{
-		{"up", "--help"}, {"up", "dev1", "-h"}, {"pause", "--help"}, {"rm", "--help"}, {"template", "build", "--help"},
+		{"new", "--help"}, {"new", "dev1", "-h"}, {"pause", "--help"}, {"rm", "--help"}, {"template", "build", "--help"},
 		{"template", "--help"}, {"template", "-h"},
 	} {
 		c := newTestCLI(t)
@@ -224,12 +224,12 @@ func TestHelpForACommandIsNotAnError(t *testing.T) {
 
 	// Flags are shown the way the README writes them, and a wrong flag is still an error.
 	c := newTestCLI(t)
-	_ = c.env.run(context.Background(), []string{"up", "--help"})
+	_ = c.env.run(context.Background(), []string{"new", "--help"})
 	if !strings.Contains(c.stdout.String(), "  --idle duration") {
-		t.Errorf("up --help does not list --idle with two dashes:\n%s", c.stdout.String())
+		t.Errorf("new --help does not list --idle with two dashes:\n%s", c.stdout.String())
 	}
 	c = newTestCLI(t)
-	if err := c.env.run(context.Background(), []string{"up", "--no-such-flag"}); err == nil {
+	if err := c.env.run(context.Background(), []string{"new", "--no-such-flag"}); err == nil {
 		t.Error("an unknown flag was accepted")
 	}
 }
@@ -237,7 +237,7 @@ func TestHelpForACommandIsNotAnError(t *testing.T) {
 // ssh runs ssh-refresh before every connection, several times per Rex call. With a
 // usable token it must not build a Daytona client, let alone call the API.
 func TestSSHRefreshCallsDaytonaOnlyForAStaleToken(t *testing.T) {
-	const alias, id = "daytona-dev1", "sbx_dev1"
+	const alias, id = "dev1.rbox", "sbx_dev1"
 	entry := func(token string, left time.Duration) sshcfg.HostEntry {
 		return sshcfg.HostEntry{
 			Alias: alias, GatewayHost: "ssh.us.daytona.com", GatewayPort: 2222,
@@ -308,7 +308,7 @@ func (p *oneSandboxProvider) List(context.Context, daytona.ListOptions) ([]dayto
 
 // Daytona bills the guarantee as a minimum and usage up to the limit, so `status`
 // and `ls` must show both: the guarantee alone understates what a box can cost.
-func TestStatusAndLsShowTheGuaranteeAndTheLimit(t *testing.T) {
+func TestLsShowsTheGuaranteeAndTheLimit(t *testing.T) {
 	for _, tc := range []struct {
 		name               string
 		sb                 daytona.SandboxSummary
@@ -338,7 +338,7 @@ func TestStatusAndLsShowTheGuaranteeAndTheLimit(t *testing.T) {
 			args []string
 			want string
 		}{
-			{[]string{"status", "dev1"}, tc.wantStatus},
+			{[]string{"ls", "dev1"}, tc.wantStatus},
 			{[]string{"ls"}, tc.wantLs},
 		} {
 			var stdout, stderr bytes.Buffer
@@ -366,10 +366,10 @@ func TestStatusAndLsShowTheGuaranteeAndTheLimit(t *testing.T) {
 			return &app.App{Provider: &oneSandboxProvider{sb: sb}, SSH: &sshcfg.Store{Dir: t.TempDir()}}, func() {}, nil
 		},
 	}
-	if err := env.run(context.Background(), []string{"status", "dev1"}); err != nil {
+	if err := env.run(context.Background(), []string{"ls", "dev1"}); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(stdout.String(), "Size:") {
-		t.Errorf("status printed a Size line for a sandbox with no reported size:\n%s", stdout.String())
+		t.Errorf("ls NAME printed a Size line for a sandbox with no reported size:\n%s", stdout.String())
 	}
 }

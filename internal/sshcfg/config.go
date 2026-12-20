@@ -26,15 +26,12 @@ import (
 const (
 	// ManagedDirName is the subdirectory under ~/.ssh holding managed host stanzas.
 	ManagedDirName = "rex-daytona.d"
-	// IncludeLine is the directive prepended to ~/.ssh/config by init-ssh.
+	// IncludeLine is the directive the first `rbox new` prepends to ~/.ssh/config.
 	IncludeLine = "Include rex-daytona.d/*.conf"
 	// AliasSuffix ends the Rex/SSH host alias of each new box: work.rbox. rbox is
 	// not a top-level domain (IANA list, 2026-12-20), so the name never means a
 	// public host.
 	AliasSuffix = ".rbox"
-	// LegacyAliasPrefix is how v0.1.0 named hosts: daytona-work. A sandbox keeps
-	// the alias stored in its rex-host label, so those hosts stay managed.
-	LegacyAliasPrefix = "daytona-"
 
 	// TokenTTL is the lifetime of each ssh token. The gateway checks a token when a
 	// connection opens: on 2026-12-19 a session stayed up for 3.7 minutes after the
@@ -137,16 +134,10 @@ func isValidHostAlias(s string) bool {
 	return true
 }
 
-// boxName returns the box name inside a managed alias, if s is one: "work" for
-// work.rbox or daytona-work.
+// boxName returns the box name inside a managed alias, if s is one: "work" for work.rbox.
 func boxName(s string) (string, bool) {
-	if name, ok := strings.CutSuffix(s, AliasSuffix); ok && name != "" {
-		return name, true
-	}
-	if name, ok := strings.CutPrefix(s, LegacyAliasPrefix); ok && name != "" {
-		return name, true
-	}
-	return "", false
+	name, ok := strings.CutSuffix(s, AliasSuffix)
+	return name, ok && name != ""
 }
 
 // IsManagedAlias reports whether s is a valid rex-daytona host alias.
@@ -165,7 +156,7 @@ func IsManagedEndpoint(ep string) bool {
 	return ok
 }
 
-// NameOf returns the box name in a managed alias: "work" for work.rbox or daytona-work.
+// NameOf returns the box name in a managed alias: "work" for work.rbox.
 func NameOf(alias string) string {
 	if name, ok := boxName(alias); ok {
 		return name

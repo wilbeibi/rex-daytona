@@ -129,7 +129,7 @@ func (a *App) discard(ctx context.Context, sb daytona.SandboxSummary, alias stri
 	return fmt.Errorf("%w (the new sandbox %q was deleted again)", cause, sb.Name)
 }
 
-// UpOptions configures creating or reconnecting to a Daytona sandbox.
+// UpOptions configures creating a box.
 type UpOptions struct {
 	Name       string
 	Image      string
@@ -147,9 +147,6 @@ type UpOptions struct {
 	NoTemplate bool
 	NoRegister bool
 	SkipVerify bool
-	// CreateOnly makes Up refuse a name already in use instead of connecting to that
-	// sandbox. `rbox new` sets it; the legacy `up` does not.
-	CreateOnly bool
 }
 
 // checkLimits rejects a cap that Daytona could not apply as asked.
@@ -183,80 +180,35 @@ type UpResult struct {
 	Template   string                  `json:"template,omitempty"`
 }
 
-// Up converges a named sandbox to running and attached:
-//   - not found -> creates a new persistent sandbox (auto-using rex-daytona-dev if ready)
-//   - running   -> refreshes SSH token & Rex host without altering timeout
-//   - paused/stopped -> wakes, ensures Rex server, and refreshes SSH & Rex host
-//
-// Waking gives the sandbox a full lifetime again; Daytona does that on every wake
-// (seen live, 2026-12-19). If a sandbox Up created cannot be attached, Up deletes it.
-// Up refuses an existing sandbox that rex-daytona did not create.
+// Up creates a box: a persistent sandbox (from the rex-daytona-dev template when it
+// is built), its ssh entry, and its Rex host. It refuses a name a live sandbox has,
+// since Daytona does not keep names unique and the entry and host are keyed by name.
+// With no name it picks a free two-word one. If the new sandbox cannot be attached,
+// Up deletes it again, so a rerun starts from the same state.
 func (a *App) Up(ctx context.Context, opts UpOptions) (UpResult, error) {
-	explicitName := opts.Name != ""
 	if err := checkLimits(opts); err != nil {
 		return UpResult{}, err
 	}
-	if explicitName {
+	if opts.Name != "" {
 		if _, err := sshcfg.AliasFor(opts.Name); err != nil {
 			return UpResult{}, err
 		}
 	}
 	if !opts.NoRegister && a.SSHConfigPath != "" && !sshcfg.HasSSHInclude(a.SSHConfigPath) {
-		return UpResult{}, fmt.Errorf("%s is missing %q; run `rbox init-ssh` first", a.SSHConfigPath, sshcfg.IncludeLine)
+		return UpResult{}, fmt.Errorf("%s is missing %q, which `rbox new` adds", a.SSHConfigPath, sshcfg.IncludeLine)
 	}
-	if !explicitName {
+	if opts.Name == "" {
 		name, err := a.freeName(ctx)
 		if err != nil {
 			return UpResult{}, err
 		}
 		opts.Name = name
+	} else if err := a.checkNameFree(ctx, opts.Name); err != nil {
+		return UpResult{}, err
 	}
 	alias, err := sshcfg.AliasFor(opts.Name)
 	if err != nil {
 		return UpResult{}, err
-	}
-
-	if explicitName && opts.CreateOnly {
-		if err := a.checkNameFree(ctx, opts.Name); err != nil {
-			return UpResult{}, err
-		}
-	} else if explicitName {
-		existing, rerr := a.Provider.Resolve(ctx, opts.Name)
-		if rerr != nil && !errors.Is(rerr, daytona.ErrNotFound) {
-			return UpResult{}, rerr
-		}
-		if rerr == nil && !existing.State.IsGone() {
-			if err := checkManaged(existing); err != nil {
-				return UpResult{}, err
-			}
-			hostAlias, err := a.hostAliasFor(existing)
-			if err != nil {
-				hostAlias = alias
-			}
-			if existing.State.IsRunning() {
-				res, err := a.attach(ctx, existing, hostAlias, opts.NoRegister, opts.SkipVerify)
-				if err != nil {
-					return UpResult{}, err
-				}
-				res.Action = ActionConnected
-				return res, nil
-			}
-			a.step("waking sandbox %s (%s)", existing.Name, existing.State)
-			woke, err := a.Provider.EnsureRunning(ctx, existing.ID)
-			if err != nil {
-				return UpResult{}, err
-			}
-			a.step("starting rex server")
-			if _, err := daytona.BootstrapRex(ctx, a.Provider, woke.ID, opts.Channel, woke.Name); err != nil {
-				return UpResult{}, err
-			}
-			res, err := a.attach(ctx, woke, hostAlias, opts.NoRegister, opts.SkipVerify)
-			if err != nil {
-				return UpResult{}, err
-			}
-			res.Action = ActionResumed
-			return res, nil
-		}
 	}
 
 	image := opts.Image
@@ -495,15 +447,6 @@ func (a *App) Pause(ctx context.Context, nameOrID string) error {
 		return err
 	}
 	return a.Provider.Pause(ctx, sb.ID)
-}
-
-// Resume resumes a paused sandbox and refreshes its SSH token/config.
-func (a *App) Resume(ctx context.Context, nameOrID string, noRegister bool) (UpResult, error) {
-	return a.Open(ctx, OpenOptions{
-		NameOrID:   nameOrID,
-		NoRegister: noRegister,
-		SkipVerify: true,
-	})
 }
 
 // Preview returns a signed (or public) preview URL for a port on the sandbox.

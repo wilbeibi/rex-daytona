@@ -28,13 +28,13 @@ func TestRegisterHostSafe(t *testing.T) {
 		r := &fakeRunner{
 			reply: func(args []string) ([]byte, error) {
 				if strings.Join(args, " ") == "hosts list --json" {
-					return []byte(`{"hosts":[{"host":{"id":"host:1","label":"my-custom-name","endpoints":["ssh://daytona-dev1"]},"from":"home","held":false}]}`), nil
+					return []byte(`{"hosts":[{"host":{"id":"host:1","label":"my-custom-name","endpoints":["ssh://dev1.rbox"]},"from":"home","held":false}]}`), nil
 				}
 				return nil, nil
 			},
 		}
 		c := NewClientWithRunner(r)
-		got, err := c.RegisterHost(ctx, "daytona-dev1", "ssh://daytona-dev1")
+		got, err := c.RegisterHost(ctx, "dev1.rbox", "ssh://dev1.rbox")
 		if err != nil {
 			t.Fatalf("RegisterHost: %v", err)
 		}
@@ -50,13 +50,13 @@ func TestRegisterHostSafe(t *testing.T) {
 		r := &fakeRunner{
 			reply: func(args []string) ([]byte, error) {
 				if strings.Join(args, " ") == "hosts list --json" {
-					return []byte(`{"hosts":[{"host":{"label":"daytona-dev1","endpoints":["ssh://daytona-old"]}}]}`), nil
+					return []byte(`{"hosts":[{"host":{"label":"dev1.rbox","endpoints":["ssh://old.rbox"]}}]}`), nil
 				}
 				return nil, nil
 			},
 		}
 		c := NewClientWithRunner(r)
-		got, err := c.RegisterHost(ctx, "daytona-dev1", "ssh://daytona-dev1")
+		got, err := c.RegisterHost(ctx, "dev1.rbox", "ssh://dev1.rbox")
 		if err != nil {
 			t.Fatalf("RegisterHost: %v", err)
 		}
@@ -65,7 +65,7 @@ func TestRegisterHostSafe(t *testing.T) {
 		}
 		want := [][]string{
 			{"hosts", "list", "--json"},
-			{"hosts", "edit", "daytona-dev1", "--endpoint", "ssh://daytona-dev1", "--icon", "cloud"},
+			{"hosts", "edit", "dev1.rbox", "--endpoint", "ssh://dev1.rbox", "--icon", "cloud"},
 		}
 		if !reflect.DeepEqual(r.calls, want) {
 			t.Fatalf("calls = %v, want %v", r.calls, want)
@@ -76,13 +76,13 @@ func TestRegisterHostSafe(t *testing.T) {
 		r := &fakeRunner{
 			reply: func(args []string) ([]byte, error) {
 				if strings.Join(args, " ") == "hosts list --json" {
-					return []byte(`{"hosts":[{"host":{"label":"daytona-dev1","endpoints":["ssh://studio"]}}]}`), nil
+					return []byte(`{"hosts":[{"host":{"label":"dev1.rbox","endpoints":["ssh://studio"]}}]}`), nil
 				}
 				return nil, nil
 			},
 		}
 		c := NewClientWithRunner(r)
-		got, err := c.RegisterHost(ctx, "daytona-dev1", "ssh://daytona-dev1")
+		got, err := c.RegisterHost(ctx, "dev1.rbox", "ssh://dev1.rbox")
 		if err != nil {
 			t.Fatalf("RegisterHost: %v", err)
 		}
@@ -100,7 +100,7 @@ func TestRegisterHostSafe(t *testing.T) {
 			},
 		}
 		c := NewClientWithRunner(r)
-		if _, err := c.RegisterHost(ctx, "daytona-dev1", "ssh://daytona-dev1"); err == nil {
+		if _, err := c.RegisterHost(ctx, "dev1.rbox", "ssh://dev1.rbox"); err == nil {
 			t.Fatal("expected RegisterHost to propagate ListHosts error")
 		}
 		if len(r.calls) != 1 {
@@ -116,13 +116,13 @@ func TestRemoveHostOnlyRemovesManagedEndpoints(t *testing.T) {
 		r := &fakeRunner{
 			reply: func(args []string) ([]byte, error) {
 				if strings.Join(args, " ") == "hosts list --json" {
-					return []byte(`{"hosts":[{"host":{"label":"daytona-dev1","endpoints":["ssh://prod"]}}]}`), nil
+					return []byte(`{"hosts":[{"host":{"label":"dev1.rbox","endpoints":["ssh://prod"]}}]}`), nil
 				}
 				return nil, nil
 			},
 		}
 		c := NewClientWithRunner(r)
-		if err := c.RemoveHost(ctx, "daytona-dev1"); err != nil {
+		if err := c.RemoveHost(ctx, "dev1.rbox"); err != nil {
 			t.Fatalf("RemoveHost: %v", err)
 		}
 		if len(r.calls) != 1 {
@@ -134,18 +134,18 @@ func TestRemoveHostOnlyRemovesManagedEndpoints(t *testing.T) {
 		r := &fakeRunner{
 			reply: func(args []string) ([]byte, error) {
 				if strings.Join(args, " ") == "hosts list --json" {
-					return []byte(`{"hosts":[{"host":{"label":"daytona-dev1","endpoints":["ssh://daytona-dev1"]}}]}`), nil
+					return []byte(`{"hosts":[{"host":{"label":"dev1.rbox","endpoints":["ssh://dev1.rbox"]}}]}`), nil
 				}
 				return nil, nil
 			},
 		}
 		c := NewClientWithRunner(r)
-		if err := c.RemoveHost(ctx, "daytona-dev1"); err != nil {
+		if err := c.RemoveHost(ctx, "dev1.rbox"); err != nil {
 			t.Fatalf("RemoveHost: %v", err)
 		}
 		want := [][]string{
 			{"hosts", "list", "--json"},
-			{"hosts", "remove", "daytona-dev1"},
+			{"hosts", "remove", "dev1.rbox"},
 		}
 		if !reflect.DeepEqual(r.calls, want) {
 			t.Fatalf("calls = %v, want %v", r.calls, want)

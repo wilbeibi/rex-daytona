@@ -311,7 +311,7 @@ func formatRemaining(now, target time.Time) string {
 }
 
 func (e *cliEnv) usage() {
-	fmt.Fprintf(e.stderr, `rbox: cloud Linux boxes for Rex, powered by Daytona
+	fmt.Fprintf(e.stderr, `rbox: persistent cloud Linux boxes over ssh, powered by Daytona
 
 Usage:
   rbox                        Go to your box (offers to create one if you have none)
@@ -356,36 +356,27 @@ func (e *cliEnv) dispatch(ctx context.Context, cmd string, rest []string) error 
 		return e.cmdNew(ctx, rest)
 	case "ssh":
 		return e.cmdSSH(ctx, rest)
-	case "ls", "list":
+	case "ls":
 		return e.cmdList(ctx, rest)
 	case "share":
-		return e.cmdPreview(ctx, "share", rest)
+		return e.cmdShare(ctx, rest)
 	case "pause":
 		return e.cmdPause(ctx, rest)
 	case "fork":
 		return e.cmdFork(ctx, rest)
-	case "rm", "delete":
+	case "rm":
 		return e.cmdRemove(ctx, rest)
 	case "extend":
 		return e.cmdExtend(ctx, rest)
 	case "template":
 		return e.cmdTemplate(ctx, rest)
 
-	// Earlier names, kept for scripts and the Rex picker; not in the usage text.
+	// Not in the usage text: ssh runs ssh-refresh, and scripts and the Rex picker
+	// use wake to attach a box without opening a shell.
 	case "ssh-refresh":
 		return e.cmdSSHRefresh(ctx, rest)
-	case "init-ssh":
-		return e.cmdInitSSH()
-	case "up", "start":
-		return e.cmdUp(ctx, cmd, rest)
-	case "open", "wake":
-		return e.cmdOpen(ctx, cmd, rest)
-	case "status":
-		return e.cmdStatus(ctx, rest)
-	case "resume":
-		return e.cmdResume(ctx, rest)
-	case "preview":
-		return e.cmdPreview(ctx, "preview", rest)
+	case "wake":
+		return e.cmdWake(ctx, rest)
 	default:
 		// Anything else names a box. Everything after the name goes to ssh untouched.
 		return e.cmdConnect(ctx, cmd, rest)

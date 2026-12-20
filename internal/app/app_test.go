@@ -235,7 +235,7 @@ func (r *fakeRex) ServerStatus(_ context.Context, server string) ([]byte, error)
 func TestUpConvergentStates(t *testing.T) {
 	ctx := context.Background()
 
-	t.Run("creates with ready template, then reconnects without creating, then resumes when paused", func(t *testing.T) {
+	t.Run("creates with ready template", func(t *testing.T) {
 		fp := newFakeProvider()
 		fp.templateReady = true
 		fr := newFakeRex()
@@ -251,25 +251,6 @@ func TestUpConvergentStates(t *testing.T) {
 		}
 		if fp.lastCreate.Image != daytona.DefaultTemplateName {
 			t.Fatalf("expected CreateSpec.Image=%s, got %q", daytona.DefaultTemplateName, fp.lastCreate.Image)
-		}
-
-		// 2. Running -> connected without creating a second sandbox
-		res2, err := a.Up(ctx, UpOptions{Name: "dev1"})
-		if err != nil {
-			t.Fatalf("Up 2: %v", err)
-		}
-		if res2.Action != "connected" || fp.createCount != 1 {
-			t.Fatalf("Up 2 got action=%q createCount=%d, want connected/1", res2.Action, fp.createCount)
-		}
-
-		// 3. Paused -> resumed without creating
-		_ = a.Pause(ctx, "dev1")
-		res3, err := a.Up(ctx, UpOptions{Name: "dev1"})
-		if err != nil {
-			t.Fatalf("Up 3: %v", err)
-		}
-		if res3.Action != "resumed" || fp.createCount != 1 || len(fp.wokeIDs) != 1 {
-			t.Fatalf("Up 3 got action=%q createCount=%d woke=%v", res3.Action, fp.createCount, fp.wokeIDs)
 		}
 	})
 
@@ -318,7 +299,7 @@ func TestUpRejectsMissingSSHIncludeAndResolveErrors(t *testing.T) {
 		}
 
 		confPath, _ := a.SSH.WriteHost(sshcfg.HostEntry{
-			Alias: "daytona-dev1", GatewayHost: "ssh.us.daytona.com", GatewayPort: 2222, SandboxID: "sbx_1", Token: "tok",
+			Alias: "dev1.rbox", GatewayHost: "ssh.us.daytona.com", GatewayPort: 2222, SandboxID: "sbx_1", Token: "tok",
 		})
 		if _, err := a.Remove(ctx, RemoveOptions{NameOrID: "dev1", Yes: true}); err == nil {
 			t.Fatal("expected Remove to propagate Resolve error")
@@ -332,8 +313,8 @@ func TestUpRejectsMissingSSHIncludeAndResolveErrors(t *testing.T) {
 func TestExtendNeverWakes(t *testing.T) {
 	ctx := context.Background()
 	fp := newFakeProvider()
-	fp.sandboxes["sbx_p"] = daytona.SandboxSummary{ID: "sbx_p", Name: "p", State: daytona.StatePaused, Labels: managedLabels("daytona-p")}
-	fp.sandboxes["sbx_r"] = daytona.SandboxSummary{ID: "sbx_r", Name: "r", State: daytona.StateStarted, TimeoutAt: time.Now().Add(time.Hour), Labels: managedLabels("daytona-r")}
+	fp.sandboxes["sbx_p"] = daytona.SandboxSummary{ID: "sbx_p", Name: "p", State: daytona.StatePaused, Labels: managedLabels("p.rbox")}
+	fp.sandboxes["sbx_r"] = daytona.SandboxSummary{ID: "sbx_r", Name: "r", State: daytona.StateStarted, TimeoutAt: time.Now().Add(time.Hour), Labels: managedLabels("r.rbox")}
 	a := &App{Provider: fp, SSH: &sshcfg.Store{Dir: t.TempDir()}}
 
 	if _, err := a.Extend(ctx, "p", 2*time.Hour); !errors.Is(err, daytona.ErrNotRunning) {
@@ -372,10 +353,10 @@ func TestOpenStateMachine(t *testing.T) {
 				ID:             "sbx_1",
 				Name:           "box1",
 				State:          tc.state,
-				RexHost:        "daytona-box1",
+				RexHost:        "box1.rbox",
 				SSHGatewayHost: "ssh.us.daytona.com",
 				SSHGatewayPort: 2222,
-				Labels:         managedLabels("daytona-box1"),
+				Labels:         managedLabels("box1.rbox"),
 			}
 			fr := newFakeRex()
 			a := &App{Provider: fp, SSH: &sshcfg.Store{Dir: t.TempDir()}, Rex: fr}
@@ -497,14 +478,14 @@ func TestForkRefusesANameThatIsInUse(t *testing.T) {
 			}
 			taken := daytona.SandboxSummary{
 				ID: "sbx_original", Name: "taken", State: daytona.StateStarted,
-				Labels: tc.labels("daytona-taken"),
+				Labels: tc.labels("taken.rbox"),
 			}
 			fp.sandboxes[taken.ID] = taken
-			entry := filepath.Join(sshDir, "daytona-taken.conf")
+			entry := filepath.Join(sshDir, "taken.rbox.conf")
 			if err := os.WriteFile(entry, []byte("# entry of sbx_original\n"), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			fr.registered["daytona-taken"] = "ssh://daytona-taken"
+			fr.registered["taken.rbox"] = "ssh://taken.rbox"
 
 			_, err := a.Fork(ctx, ForkOptions{Source: "src", NewName: "taken", CopyMemory: true})
 			if err == nil || !strings.Contains(err.Error(), `"taken"`) {
@@ -519,7 +500,7 @@ func TestForkRefusesANameThatIsInUse(t *testing.T) {
 			if got, err := os.ReadFile(entry); err != nil || string(got) != "# entry of sbx_original\n" {
 				t.Errorf("its ssh entry changed: %q, err=%v", got, err)
 			}
-			if fr.registered["daytona-taken"] != "ssh://daytona-taken" || len(fr.removed) != 0 {
+			if fr.registered["taken.rbox"] != "ssh://taken.rbox" || len(fr.removed) != 0 {
 				t.Errorf("its Rex host changed: registered=%v removed=%v", fr.registered, fr.removed)
 			}
 		})
@@ -536,7 +517,7 @@ func TestForkReusesTheNameOfADeletedSandbox(t *testing.T) {
 		if _, err := a.Up(ctx, UpOptions{Name: "src"}); err != nil {
 			t.Fatalf("Up(src): %v", err)
 		}
-		fp.sandboxes["sbx_gone"] = daytona.SandboxSummary{ID: "sbx_gone", Name: "again", State: state, Labels: managedLabels("daytona-again")}
+		fp.sandboxes["sbx_gone"] = daytona.SandboxSummary{ID: "sbx_gone", Name: "again", State: state, Labels: managedLabels("again.rbox")}
 
 		res, err := a.Fork(ctx, ForkOptions{Source: "src", NewName: "again", CopyMemory: true})
 		if err != nil {

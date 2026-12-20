@@ -113,7 +113,7 @@ function M.setup(opts)
           -- the sandbox on connect, so there is nothing for the CLI to do first.
           connect_host(host)
         else
-          local out = run_cli(bin, { "open", "--json", choice }, 120)
+          local out = run_cli(bin, { "wake", "--json", choice }, 120)
           local res = rex.json.decode(out)
           connect_host((res and res.host) or host)
         end
