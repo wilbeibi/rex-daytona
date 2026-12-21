@@ -236,6 +236,51 @@ func TestBareBoxGoesToTheOnlyBoxOrAsksWhichOne(t *testing.T) {
 	}
 }
 
+// `new` never makes a second box with a name in use. At a terminal it offers the
+// box that has the name; a script gets the error, so it never lands in a box it did
+// not make.
+func TestNewOffersTheBoxThatHasTheName(t *testing.T) {
+	for _, tc := range []struct {
+		args     []string
+		tty      bool
+		stranger bool // the sandbox named work was not made by rbox, so rbox cannot go to it
+		moved    bool // after the check, work names another box; the offer goes to the one it showed
+		input    string
+		wantSSH  bool
+		wantErr  bool
+	}{
+		{args: []string{"new", "work"}, tty: true, input: "\n", wantSSH: true},
+		{args: []string{"new", "work"}, tty: true, input: "n\n"},
+		{args: []string{"new", "work"}, input: "y\n", wantErr: true},
+		{args: []string{"new", "work", "--json"}, tty: true, input: "y\n", wantErr: true},
+		{args: []string{"new", "work"}, tty: true, stranger: true, input: "y\n", wantErr: true},
+		{args: []string{"new", "work"}, tty: true, moved: true, input: "\n", wantSSH: true},
+	} {
+		c := newTestCLI(t)
+		c.tty = tc.tty
+		c.env.stdin = strings.NewReader(tc.input)
+		p := withWorkBox(c)
+		switch {
+		case tc.stranger: // every lookup of work finds it
+			p.impostor = &daytona.SandboxSummary{ID: "sbx_stranger", Name: "work", State: daytona.StateStarted}
+			p.lookups = 1
+		case tc.moved:
+			p.impostor = &daytona.SandboxSummary{ID: "sbx_impostor", Name: "work", State: daytona.StateStarted, RexHost: "impostor.rbox", Labels: workBox.Labels}
+		}
+		err := c.env.run(context.Background(), tc.args)
+		if (err != nil) != tc.wantErr || (err != nil && !strings.Contains(err.Error(), "already exists")) {
+			t.Errorf("%v tty=%v input=%q: err = %v, want name-in-use error: %v", tc.args, tc.tty, tc.input, err, tc.wantErr)
+		}
+		gotSSH := len(c.ssh) == 1 && reflect.DeepEqual(c.ssh[0], []string{"--", "work.rbox"})
+		if gotSSH != tc.wantSSH || len(c.ssh) > 1 || len(p.created) != 0 {
+			t.Errorf("%v tty=%v input=%q: ssh = %v, created %d; want ssh into work.rbox: %v", tc.args, tc.tty, tc.input, c.ssh, len(p.created), tc.wantSSH)
+		}
+		if asked := strings.Contains(c.stderr.String(), "Go to it"); asked == tc.wantErr {
+			t.Errorf("%v tty=%v: asked = %v, want %v", tc.args, tc.tty, asked, !tc.wantErr)
+		}
+	}
+}
+
 // rm deletes the box it showed in the confirmation, even if the name meanwhile
 // resolves to another sandbox.
 func TestRmDeletesTheBoxItShowed(t *testing.T) {

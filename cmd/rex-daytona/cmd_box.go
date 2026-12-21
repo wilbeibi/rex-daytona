@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -93,10 +94,25 @@ func (e *cliEnv) cmdNew(ctx context.Context, args []string) error {
 		}
 	}
 	res, err := e.provision(ctx, f, name)
+	var taken *app.NameTakenError
+	if errors.As(err, &taken) && taken.Managed && e.interactive() && !*f.asJSON {
+		return e.offerExisting(ctx, taken)
+	}
 	if err != nil {
 		return err
 	}
 	return e.enterOrPrint(res, *f.asJSON)
+}
+
+// offerExisting asks whether to go to the box that already has the name `new` was
+// given, and goes to the box it showed even if the name since moved to another.
+// A script gets the error instead, so it never lands in a box it did not make.
+func (e *cliEnv) offerExisting(ctx context.Context, taken *app.NameTakenError) error {
+	if !e.confirm(fmt.Sprintf("Box %q already exists (%s). Go to it instead?", taken.Name, taken.State), true) {
+		fmt.Fprintln(e.stderr, "To create another box, choose a new name: rbox new <name>")
+		return nil
+	}
+	return e.cmdConnect(ctx, taken.ID, nil)
 }
 
 // enterOrPrint opens ssh into a box just made, or prints it when there is no one

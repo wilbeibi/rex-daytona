@@ -35,18 +35,33 @@ func randomName() string {
 func (a *App) freeName(ctx context.Context) (string, error) {
 	for range 8 {
 		name := randomName()
+		var taken *NameTakenError
 		if err := a.checkNameFree(ctx, name); err == nil {
 			return name, nil
-		} else if !errors.Is(err, errNameTaken) {
+		} else if !errors.As(err, &taken) {
 			return "", err
 		}
 	}
 	return "", fmt.Errorf("could not pick an unused name; pass one, e.g. `rbox new dev1`")
 }
 
-var errNameTaken = errors.New("name taken")
+// NameTakenError reports that a live sandbox already has the name. Managed says
+// whether rbox made it, and so whether `rbox <name>` can go to it.
+type NameTakenError struct {
+	Name    string
+	ID      string
+	State   daytona.SandboxState
+	Managed bool
+}
 
-// checkNameFree returns an error wrapping errNameTaken when a live sandbox has name.
+func (e *NameTakenError) Error() string {
+	if !e.Managed {
+		return fmt.Sprintf("a sandbox named %q already exists and rbox did not make it; choose another name", e.Name)
+	}
+	return fmt.Sprintf("box %q already exists (%s); go to it with `rbox %s`, or choose another name", e.Name, e.State, e.Name)
+}
+
+// checkNameFree returns a *NameTakenError when a live sandbox has name.
 func (a *App) checkNameFree(ctx context.Context, name string) error {
 	existing, err := a.Provider.Resolve(ctx, name)
 	switch {
@@ -58,6 +73,5 @@ func (a *App) checkNameFree(ctx context.Context, name string) error {
 		// A deleted sandbox is still listed for some seconds; its name is free.
 		return nil
 	}
-	return fmt.Errorf("%w: a box named %q already exists (%s); connect with `rbox %s` or choose another name",
-		errNameTaken, name, existing.ID, name)
+	return &NameTakenError{Name: name, ID: existing.ID, State: existing.State, Managed: existing.Managed()}
 }
