@@ -14,7 +14,7 @@ import (
 // has the name: Daytona does not keep names unique.
 func TestNewRefusesANameInUse(t *testing.T) {
 	fp := newFakeProvider()
-	fp.sandboxes["sbx_work"] = daytona.SandboxSummary{ID: "sbx_work", Name: "work", State: daytona.StateStarted, Labels: managedLabels("work.rbox")}
+	fp.sandboxes["sbx_work"] = daytona.SandboxSummary{ID: "sbx_work", Name: "work", State: daytona.StateStopped, Labels: managedLabels("work.rbox")}
 	a := &App{Provider: fp, SSH: &sshcfg.Store{Dir: t.TempDir()}}
 
 	_, err := a.Up(context.Background(), UpOptions{Name: "work"})

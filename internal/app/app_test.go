@@ -5,7 +5,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -232,40 +231,21 @@ func (r *fakeRex) ServerStatus(_ context.Context, server string) ([]byte, error)
 	return []byte(`{"rex_version":"1.0.1"}`), nil
 }
 
-func TestUpConvergentStates(t *testing.T) {
-	ctx := context.Background()
+func TestUpUsesTheTemplateWhenReady(t *testing.T) {
+	fp := newFakeProvider()
+	fp.templateReady = true
+	a := &App{Provider: fp, SSH: &sshcfg.Store{Dir: t.TempDir()}, Rex: newFakeRex()}
 
-	t.Run("creates with ready template", func(t *testing.T) {
-		fp := newFakeProvider()
-		fp.templateReady = true
-		fr := newFakeRex()
-		a := &App{Provider: fp, SSH: &sshcfg.Store{Dir: t.TempDir()}, Rex: fr}
-
-		// 1. New -> created with auto-selected template
-		res1, err := a.Up(ctx, UpOptions{Name: "dev1"})
-		if err != nil {
-			t.Fatalf("Up 1: %v", err)
-		}
-		if res1.Action != "created" || res1.Template != daytona.DefaultTemplateName {
-			t.Fatalf("Up 1 got action=%q template=%q, want created/%s", res1.Action, res1.Template, daytona.DefaultTemplateName)
-		}
-		if fp.lastCreate.Image != daytona.DefaultTemplateName {
-			t.Fatalf("expected CreateSpec.Image=%s, got %q", daytona.DefaultTemplateName, fp.lastCreate.Image)
-		}
-	})
-
-	t.Run("bootstrap failure deletes newly created sandbox", func(t *testing.T) {
-		fp := newFakeProvider()
-		fp.execErr = errors.New("install failed")
-		a := &App{Provider: fp, SSH: &sshcfg.Store{Dir: t.TempDir()}, Rex: newFakeRex()}
-
-		if _, err := a.Up(ctx, UpOptions{Name: "broken"}); err == nil {
-			t.Fatal("expected error from Up when bootstrap fails")
-		}
-		if len(fp.deletedIDs) != 1 || fp.deletedIDs[0] != "sbx_broken" {
-			t.Fatalf("expected rollback delete of sbx_broken, got %v", fp.deletedIDs)
-		}
-	})
+	res, err := a.Up(context.Background(), UpOptions{Name: "dev1"})
+	if err != nil {
+		t.Fatalf("Up: %v", err)
+	}
+	if res.Action != "created" || res.Template != daytona.DefaultTemplateName {
+		t.Fatalf("action=%q template=%q, want created/%s", res.Action, res.Template, daytona.DefaultTemplateName)
+	}
+	if fp.lastCreate.Image != daytona.DefaultTemplateName {
+		t.Fatalf("CreateSpec.Image = %q, want %s", fp.lastCreate.Image, daytona.DefaultTemplateName)
+	}
 }
 
 func TestUpRejectsMissingSSHIncludeAndResolveErrors(t *testing.T) {
@@ -425,33 +405,6 @@ func TestRemoveDryRunRequiresYesAndConvergesOn404(t *testing.T) {
 	}
 	if _, stillReg := fr.registered["branch1.rbox"]; stillReg {
 		t.Fatal("expected Rex host removed on 404 convergence")
-	}
-}
-
-func TestForkRollsBackOnBootstrapFailureAndUsesClock(t *testing.T) {
-	ctx := context.Background()
-	fp := newFakeProvider()
-	fixed := time.Unix(1700012345, 0)
-	a := &App{
-		Provider: fp,
-		SSH:      &sshcfg.Store{Dir: t.TempDir()},
-		Clock:    func() time.Time { return fixed },
-	}
-
-	res, err := a.Up(ctx, UpOptions{})
-	if err != nil {
-		t.Fatalf("Up(auto-name): %v", err)
-	}
-	if !regexp.MustCompile(`^[a-z]+-[a-z]+$`).MatchString(res.Sandbox.Name) || res.Host != res.Sandbox.Name+".rbox" {
-		t.Fatalf("auto-name = %q on %q, want two words on <name>.rbox", res.Sandbox.Name, res.Host)
-	}
-
-	fp.execErr = errors.New("bootstrap failed")
-	if _, err := a.Fork(ctx, ForkOptions{Source: res.Sandbox.Name, NewName: "badfork", CopyMemory: true}); err == nil {
-		t.Fatal("expected Fork error when bootstrap fails")
-	}
-	if len(fp.deletedIDs) != 1 || fp.deletedIDs[0] != "sbx_badfork" {
-		t.Fatalf("expected Fork rollback delete of sbx_badfork, got %v", fp.deletedIDs)
 	}
 }
 

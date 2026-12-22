@@ -89,6 +89,7 @@ func TestFailedAttachLeavesNothingBehind(t *testing.T) {
 		name string
 		arm  func(fp *fakeProvider, fr *fakeRex)
 	}{
+		{"rex cannot be installed", func(fp *fakeProvider, _ *fakeRex) { fp.execErr = errors.New("install failed") }},
 		{"token cannot be minted", func(fp *fakeProvider, _ *fakeRex) { fp.tokenErr = errors.New("gateway down") }},
 		{"rex does not answer over ssh", func(_ *fakeProvider, fr *fakeRex) { fr.statusErr = errors.New("ssh: connection refused") }},
 	}

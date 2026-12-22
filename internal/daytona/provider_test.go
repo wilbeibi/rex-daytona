@@ -35,15 +35,3 @@ func TestSSHAccessRedactsToken(t *testing.T) {
 		t.Fatalf("SSHAccess leaked token in JSON: %s", string(b))
 	}
 }
-
-func TestSandboxStateHelpers(t *testing.T) {
-	if !StateStarted.IsRunning() || StatePaused.IsRunning() {
-		t.Fatal("IsRunning mismatch")
-	}
-	if !StateDestroyed.IsGone() || !StateDestroying.IsGone() || StatePaused.IsGone() {
-		t.Fatal("IsGone mismatch")
-	}
-	if !StateError.IsTerminal() || !StateDestroyed.IsTerminal() || StateStopped.IsTerminal() {
-		t.Fatal("IsTerminal mismatch")
-	}
-}

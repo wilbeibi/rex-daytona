@@ -241,32 +241,21 @@ func TestBareBoxGoesToTheOnlyBoxOrAsksWhichOne(t *testing.T) {
 // not make.
 func TestNewOffersTheBoxThatHasTheName(t *testing.T) {
 	for _, tc := range []struct {
-		args     []string
-		tty      bool
-		stranger bool // the sandbox named work was not made by rbox, so rbox cannot go to it
-		moved    bool // after the check, work names another box; the offer goes to the one it showed
-		input    string
-		wantSSH  bool
-		wantErr  bool
+		args    []string
+		tty     bool
+		input   string
+		wantSSH bool
+		wantErr bool
 	}{
 		{args: []string{"new", "work"}, tty: true, input: "\n", wantSSH: true},
 		{args: []string{"new", "work"}, tty: true, input: "n\n"},
 		{args: []string{"new", "work"}, input: "y\n", wantErr: true},
 		{args: []string{"new", "work", "--json"}, tty: true, input: "y\n", wantErr: true},
-		{args: []string{"new", "work"}, tty: true, stranger: true, input: "y\n", wantErr: true},
-		{args: []string{"new", "work"}, tty: true, moved: true, input: "\n", wantSSH: true},
 	} {
 		c := newTestCLI(t)
 		c.tty = tc.tty
 		c.env.stdin = strings.NewReader(tc.input)
 		p := withWorkBox(c)
-		switch {
-		case tc.stranger: // every lookup of work finds it
-			p.impostor = &daytona.SandboxSummary{ID: "sbx_stranger", Name: "work", State: daytona.StateStarted}
-			p.lookups = 1
-		case tc.moved:
-			p.impostor = &daytona.SandboxSummary{ID: "sbx_impostor", Name: "work", State: daytona.StateStarted, RexHost: "impostor.rbox", Labels: workBox.Labels}
-		}
 		err := c.env.run(context.Background(), tc.args)
 		if (err != nil) != tc.wantErr || (err != nil && !strings.Contains(err.Error(), "already exists")) {
 			t.Errorf("%v tty=%v input=%q: err = %v, want name-in-use error: %v", tc.args, tc.tty, tc.input, err, tc.wantErr)

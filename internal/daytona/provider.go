@@ -58,9 +58,6 @@ func (s SandboxState) IsRunning() bool { return s == StateStarted }
 // IsGone reports whether the sandbox is being deleted or has been deleted.
 func (s SandboxState) IsGone() bool { return s == StateDestroying || s == StateDestroyed }
 
-// IsTerminal reports whether the sandbox cannot be resumed or started.
-func (s SandboxState) IsTerminal() bool { return s == StateError || s.IsGone() }
-
 // SandboxSummary is the provider-agnostic metadata view of a sandbox.
 type SandboxSummary struct {
 	ID             string            `json:"id"`
