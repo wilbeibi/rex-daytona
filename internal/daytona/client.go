@@ -12,6 +12,15 @@ import (
 	sdk "go.daytona.com/sdk/v2"
 )
 
+// Daytona's own deadlines, each a little shorter than the wait here (180 s for a
+// create, 90 s for a wake). From 2027-01-06 its default is a day in the queue, and giving
+// up here does not cancel the request, so a box could start, and bill, long after the
+// command failed.
+var (
+	createDeadline = 170 * time.Second
+	wakeDeadline   = 80 * time.Second
+)
+
 // Client wraps go.daytona.com/sdk/v2 behind the Provider interface.
 type Client struct {
 	sdk *sdk.Client
@@ -130,6 +139,7 @@ func (c *Client) Create(ctx context.Context, spec CreateSpec) (SandboxSummary, e
 			LifecyclePolicy: policy,
 			Region:          spec.Region,
 			Wait:            90 * time.Second,
+			CreateTimeout:   &createDeadline,
 		})
 	} else {
 		opts := &sdk.CreateOptions{
@@ -141,6 +151,7 @@ func (c *Client) Create(ctx context.Context, spec CreateSpec) (SandboxSummary, e
 			Persistent:      boolPtr(true),
 			Secrets:         spec.Secrets,
 			Wait:            90 * time.Second,
+			CreateTimeout:   &createDeadline,
 		}
 		if spec.CPU > 0 || spec.Memory > 0 || spec.Disk > 0 || spec.CPUMax > 0 || spec.MemoryMax > 0 {
 			opts.Resources = &sdk.Resources{
@@ -293,7 +304,7 @@ func (c *Client) EnsureRunning(ctx context.Context, id string) (SandboxSummary, 
 				return SandboxSummary{}, err
 			}
 		}
-		if err := sb.Resume(ctx, &sdk.LifecycleWaitOptions{Timeout: 90 * time.Second}); err != nil {
+		if err := sb.Resume(ctx, &sdk.LifecycleWaitOptions{Timeout: 90 * time.Second, QueueTimeout: &wakeDeadline}); err != nil {
 			return SandboxSummary{}, fmt.Errorf("resume sandbox: %w", err)
 		}
 	case sdk.SandboxStateStopped, sdk.SandboxStateStopping:
@@ -302,7 +313,7 @@ func (c *Client) EnsureRunning(ctx context.Context, id string) (SandboxSummary, 
 				return SandboxSummary{}, err
 			}
 		}
-		if err := sb.Start(ctx, &sdk.LifecycleWaitOptions{Timeout: 90 * time.Second}); err != nil {
+		if err := sb.Start(ctx, &sdk.LifecycleWaitOptions{Timeout: 90 * time.Second, QueueTimeout: &wakeDeadline}); err != nil {
 			return SandboxSummary{}, fmt.Errorf("start sandbox: %w", err)
 		}
 	case sdk.SandboxStateQueued, sdk.SandboxStateCreating, sdk.SandboxStateStarting:
